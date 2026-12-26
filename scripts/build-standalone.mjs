@@ -21,8 +21,8 @@ for (const e of index.etfs) {
 if (css.includes('</style')) throw new Error('style.css contains </style');
 if (app.includes('</script')) throw new Error('app.js contains </script');
 
-const cssTag = '<link rel="stylesheet" href="./assets/style.css">';
-const scriptTag = '<script type="module" src="./assets/app.js"></script>';
+const cssTag = (html.match(/<link rel="stylesheet" href="\.\/assets\/style\.css(?:\?[^"]*)?">/) || [])[0];
+const scriptTag = (html.match(/<script type="module" src="\.\/assets\/app\.js(?:\?[^"]*)?"><\/script>/) || [])[0];
 if (!html.includes(cssTag)) throw new Error('CSS tag not found');
 if (!html.includes(scriptTag)) throw new Error('script tag not found');
 

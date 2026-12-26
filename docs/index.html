@@ -7,7 +7,7 @@
   <meta name="color-scheme" content="light">
   <title>国家队宽基ETF · 汇金系持仓基准观察</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230b2540'/%3E%3Cpath d='M13 43 26 27l9 10 16-20' fill='none' stroke='%236ed6d1' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='51' cy='17' r='4' fill='%23f5a43d'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="./assets/style.css">
+  <link rel="stylesheet" href="./assets/style.css?v=20261226-1">
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主内容</a>
@@ -266,7 +266,7 @@
           <ol class="method-list">
             <li><b>H0</b> = 2025 年报「上市基金前十名持有人」中的汇金系账户（汇金投资、汇金资管及汇金资管专户）合计。22 只宽基 H0 = <span data-meta="h0Total">—</span> 亿份，约占 2025 年末上市总份额的 <span data-meta="h0Ratio">—</span>%。</li>
             <li><b>H0 固定基准市值</b> = Σ H0<sub>i</sub> × 当日收盘价<sub>i</sub>。这是「不交易、只随价格」的基准，<b>不是实际持仓</b>；用于展示整个窗口内的价格与规模参照。</li>
-            <li><b>日度上市份额</b> = H-Jett/etf-radar 的交易所每日份额。区间：<span id="methodRange">—</span>。</li>
+            <li><b>日度上市份额</b> = H-Jett/etf-radar 的交易所每日份额；H-Jett 深市份额滞后期用深交所 fund_jjgm 官方逐日接口补齐。区间：<span id="methodRange">—</span>。</li>
             <li><b>季报校准</b> = 季报「期末基金份额总额」与同日上市份额的差。季报是基金总份额（含场外），日度为交易所上市份额；差异主要是 510310 的场外份额。季末的官方口径用季报，日常走势用上市份额。</li>
             <li><b>20% 上限</b> = Σ min(H0<sub>i</sub>, n<sub>i</sub>×20%×S<sub>季报,i</sub>)，n 为 2025 年报前十大可见的汇金账户数。上限只在季末有效；S≥阈值时才能形成约束。</li>
             <li><b>为什么没有 2026 年点估计</b>：2026-05-01 起的基金定期报告新规不再要求披露前十大持有人姓名；只有单一投资者≥20%时仍会披露。2026 年的真实持仓没有公开点名数据。</li>
@@ -276,6 +276,7 @@
           <h3>数据来源</h3>
           <ul class="source-list">
             <li><a href="https://github.com/H-Jett/etf-radar" target="_blank" rel="noreferrer">H-Jett/etf-radar</a>：每日 ETF 份额/价格序列、2025 年报持有人 H0 快照。</li>
+            <li><a href="https://fund.szse.cn/" target="_blank" rel="noreferrer">深交所基金规模</a>（fund_jjgm） / <a href="https://www.sse.com.cn/" target="_blank" rel="noreferrer">上交所 ETF 规模</a> / <a href="https://quote.eastmoney.com/" target="_blank" rel="noreferrer">东方财富日K</a>：补齐 H-Jett 滞后的深市份额及最新收盘价，重叠日已核对。</li>
             <li><a href="https://fundf10.eastmoney.com/gmbd_510300.html" target="_blank" rel="noreferrer">天天基金「规模变动」</a> 与各基金 2024Q1–2026Q3 定期报告：季报期末基金总份额。</li>
             <li><a href="http://www.nifd.cn/Uploads/SeriesReport/4836a94b-35cf-4a74-9119-1d0ad7ca2909.pdf" target="_blank" rel="noreferrer">NIFD 2026年上半年股票市场分析报告</a>：14 只约束样本与 20% 上限法。</li>
             <li>2025 年报 / 2026 季报 / 中报公告原文（第一名持有人、单一投资者≥20%披露）。</li>
@@ -349,6 +350,6 @@ npm run build</code></pre>
 
   <div id="loadError" class="load-error" hidden></div>
   <noscript><div class="noscript">此页需要 JavaScript 读取静态 JSON 数据。</div></noscript>
-  <script type="module" src="./assets/app.js"></script>
+  <script type="module" src="./assets/app.js?v=20261226-1"></script>
 </body>
 </html>

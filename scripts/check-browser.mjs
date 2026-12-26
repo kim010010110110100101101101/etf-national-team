@@ -92,7 +92,7 @@ try {
   assert(base.calRows === 12, '12 calibration rows');
   assert(base.snapshotCards === 4, '4 disclosed H0 snapshots');
   assert(base.constraintRows === 3, '3 constraint rows');
-  assert(base.chartValue === '4,117.24' && base.chartValueUnit === '亿份', 'chart latest value 4,117.24 亿份');
+  assert(base.chartValue === '4,452.98' && base.chartValueUnit === '亿份', 'chart latest value 4,452.98 亿份');
   assert(base.canvas.w > 500 && base.canvas.h > 200, 'canvas rendered at visible size');
 
   const hover = await evaluate(`(() => {
@@ -148,7 +148,7 @@ try {
   await sleep(120);
   const sValue = await evaluate("document.getElementById('chartTitle').textContent + '|' + document.getElementById('chartValue').textContent + '|' + document.getElementById('chartValueUnit').textContent");
   console.log(sValue);
-  assert(sValue.startsWith('上市份额') && sValue.includes('4,117.24') && sValue.endsWith('亿份'), 'metric switch -> listed share (Q4 partial)');
+  assert(sValue.startsWith('上市份额') && sValue.includes('4,452.98') && sValue.endsWith('亿份'), 'metric switch -> listed share (Q4 partial)');
 
   await evaluate("(() => { const s=document.getElementById('metricSelect'); s.value='v'; s.dispatchEvent(new Event('change',{bubbles:true})); return true; })()");
   await evaluate("(() => { const e=document.getElementById('etfSearch'); e.value='510300'; e.dispatchEvent(new Event('input',{bubbles:true})); return true; })()");

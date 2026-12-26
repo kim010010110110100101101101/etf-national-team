@@ -14,14 +14,15 @@ const sourceEtfs = read('data/source/etfs.json').etfs;
 test('22 broad-based ETFs and 3-year source coverage', () => {
   assert.equal(sourceEtfs.length, 22);
   assert.equal(index.etfs.length, 22);
-  assert.equal(sourceDaily.dates.length, 717);
+  assert.equal(sourceDaily.dates.length, 724);
   assert.equal(sourceDaily.dates[0], '2023-12-29');
   assert.equal(sourceDaily.dates[1], '2024-01-02');
-  assert.equal(sourceDaily.dates.at(-1), '2026-12-16');
+  assert.equal(sourceDaily.dates.at(-1), '2026-12-25');
+  assert.deepEqual(sourceDaily.dates.slice(-8), ['2026-12-16', '2026-12-17', '2026-12-18', '2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24', '2026-12-25']);
   assert.equal(new Set(sourceDaily.dates).size, sourceDaily.dates.length);
   for (const e of sourceEtfs) {
-    assert.equal(sourceDaily.shares[e.code].length, 717);
-    assert.equal(sourceDaily.prices[e.code].length, 717);
+    assert.equal(sourceDaily.shares[e.code].length, 724);
+    assert.equal(sourceDaily.prices[e.code].length, 724);
     assert.ok(sourceDaily.shares[e.code].every((x) => x > 0));
     assert.ok(sourceDaily.prices[e.code].every((x) => x > 0));
   }
@@ -32,9 +33,9 @@ test('window sizes follow the product rule: day 3m / week 1y / month+quarter 3y'
   assert.equal(index.periods.week.length, 52);
   assert.equal(index.periods.month.length, 36);
   assert.equal(index.periods.quarter.length, 12);
-  assert.equal(index.windows.day.start, '2026-09-16');
-  assert.equal(index.windows.day.end, '2026-12-16');
-  assert.equal(index.windows.week.start, '2025-12-15');
+  assert.equal(index.windows.day.start, '2026-09-28');
+  assert.equal(index.windows.day.end, '2026-12-25');
+  assert.equal(index.windows.week.start, '2025-12-22');
   assert.equal(index.windows.month.start, '2024-01-02');
   assert.equal(index.windows.quarter.start, '2024-01-02');
   assert.equal(index.periods.day.at(-1).t, index.meta.asOf);
@@ -48,8 +49,8 @@ test('window sizes follow the product rule: day 3m / week 1y / month+quarter 3y'
 test('aggregate H0 fixed value and market weight reconcile', () => {
   const meta = index.meta;
   assert.equal(meta.h0Total.toFixed(2), '3747.89');
-  assert.equal(Number(meta.h0Value.toFixed(1)), 13278.5);
-  assert.equal(Number(meta.listedShare.toFixed(2)), 4117.24);
+  assert.equal(Number(meta.h0Value.toFixed(1)), 12920.8);
+  assert.equal(Number(meta.listedShare.toFixed(2)), 4452.98);
   assert.ok(Math.abs(meta.h0RatioOfListed - 74) < 0.02);
   const sumH0 = index.etfs.reduce((a, e) => a + e.h0, 0);
   const sumValue = index.etfs.reduce((a, e) => a + e.h0Value, 0);

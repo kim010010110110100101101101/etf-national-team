@@ -23,7 +23,7 @@ async function fetchText(url, opts = {}, attempts = 3) {
   }
   throw lastErr;
 }
-async function fetchJSON(url) { return JSON.parse(await fetchText(url)); }
+async function fetchJSON(url, opts = {}) { return JSON.parse(await fetchText(url, opts)); }
 async function mapLimit(items, limit, fn) {
   const out = new Array(items.length); let next = 0;
   async function worker() { while (true) { const i = next++; if (i >= items.length) return; out[i] = await fn(items[i], i); } }
@@ -32,6 +32,54 @@ async function mapLimit(items, limit, fn) {
 }
 
 const qDate = (d) => d.endsWith('-03-31') || d.endsWith('-06-30') || d.endsWith('-09-30') || d.endsWith('-12-31');
+const BROWSER_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/159 Safari/537.36';
+const nextDate = (d) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + 1); return x.toISOString().slice(0, 10); };
+const todayCN = () => new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
+
+async function fetchSseShares(date) {
+  const url = 'https://query.sse.com.cn/commonQuery.do?isPagination=true&pageHelp.pageSize=10000&pageHelp.pageNo=1&pageHelp.beginPage=1&pageHelp.cacheSize=1&pageHelp.endPage=1&sqlId=COMMON_SSE_ZQPZ_ETFZL_XXPL_ETFGM_SEARCH_L&STAT_DATE=' + date;
+  const j = await fetchJSON(url, { headers: { 'User-Agent': BROWSER_UA, Referer: 'https://www.sse.com.cn/', Accept: 'application/json, text/javascript, */*; q=0.01' } });
+  const rows = j?.pageHelp?.data;
+  if (!Array.isArray(rows) || !rows.length || (rows[0].STAT_DATE && rows[0].STAT_DATE !== date)) return null;
+  const out = new Map();
+  for (const r of rows) {
+    const c = String(r.SEC_CODE || '').trim();
+    const v = Number(String(r.TOT_VOL || '').replace(/,/g, ''));
+    if (c && Number.isFinite(v)) out.set(c, Math.round(v * 10000));
+  }
+  return out;
+}
+
+async function fetchSzseShareHistory(code, start, end) {
+  const out = new Map();
+  let page = 1, pageCount = 1;
+  while (page <= pageCount) {
+    const u = new URL('https://fund.szse.cn/api/report/ShowReport/data');
+    for (const [k, v] of Object.entries({ SHOWTYPE: 'JSON', CATALOGID: 'fund_jjgm', TABKEY: 'tab1', txtDm: code, txtStart: start, txtEnd: end, PAGENO: String(page) })) u.searchParams.set(k, v);
+    const j = await fetchJSON(u, { headers: { 'User-Agent': BROWSER_UA, Referer: 'https://fund.szse.cn/', Accept: 'application/json, text/javascript, */*; q=0.01' } });
+    const blk = Array.isArray(j) ? j[0] : null;
+    if (!blk) throw new Error('SZSE fund_jjgm changed format: ' + code);
+    if (page === 1) pageCount = Number(blk.metadata?.pagecount || 1);
+    for (const r of blk.data || []) {
+      const d = r.size_date; const v = Number(String(r.current_size || '').replace(/,/g, ''));
+      if (d && Number.isFinite(v)) out.set(d, Math.round(v * 10000));
+    }
+    page++;
+  }
+  return out;
+}
+
+async function fetchEastmoneyCloses(code, exchange, beg) {
+  const params = new URLSearchParams({ secid: (exchange === 'sh' ? '1.' : '0.') + code, fields1: 'f1,f2,f3', fields2: 'f51,f53', klt: '101', fqt: '0', beg, end: '20500101', lmt: '1000000' });
+  const j = await fetchJSON('https://push2his.eastmoney.com/api/qt/stock/kline/get?' + params, { headers: { 'User-Agent': BROWSER_UA, Referer: 'https://quote.eastmoney.com/' } });
+  if (!j?.data) throw new Error('Eastmoney kline empty: ' + code);
+  const out = new Map();
+  for (const row of j.data.klines || []) {
+    const [d, p] = row.split(','); const price = Number(p);
+    if (d && Number.isFinite(price)) out.set(d, price);
+  }
+  return out;
+}
 
 async function main() {
   const meta = JSON.parse(fs.readFileSync(path.join(SRC, 'meta.json'), 'utf8'));
@@ -54,6 +102,59 @@ async function main() {
     }
     byCode[code] = { sm, pm };
   });
+  // 1b) H-Jett 的深市每日份额近期滞后（本次到 12-16），用交易所官方逐日接口补齐；
+  //     H-Jett 尚未收录的 12-25 沪市份额/全市场收盘价，再从交易所/东方财富补齐。
+  //     官方来源失败时只警告，不破坏 H-Jett 的已有数据。
+  const latestCommon = (field, subset) => {
+    if (!subset.length) return null;
+    return [...byCode[subset[0]][field].keys()].filter((d) => subset.every((c) => byCode[c][field].has(d))).sort().pop() || null;
+  };
+  const szCodes = etfFile.etfs.filter((e) => e.exchange === 'sz').map((e) => e.code);
+  const shCodes = etfFile.etfs.filter((e) => e.exchange === 'sh').map((e) => e.code);
+  const today = todayCN();
+  let officialShareAdds = 0, officialPriceAdds = 0;
+  try {
+    const lastSz = latestCommon('sm', szCodes);
+    const lastSh = latestCommon('sm', shCodes);
+    if (lastSz && lastSz < today) {
+      const counts = await mapLimit(szCodes, 4, async (code) => {
+        const hist = await fetchSzseShareHistory(code, nextDate(lastSz), today);
+        let n = 0;
+        for (const [d, v] of hist) if (d > lastSz && !byCode[code].sm.has(d)) { byCode[code].sm.set(d, v); n++; }
+        return n;
+      });
+      officialShareAdds += counts.reduce((a, b) => a + b, 0);
+    }
+    if (lastSh && lastSh < today) {
+      for (let d = nextDate(lastSh); d <= today; d = nextDate(d)) {
+        const rows = await fetchSseShares(d);
+        if (!rows) continue;
+        for (const code of shCodes) if (rows.has(code) && !byCode[code].sm.has(d)) { byCode[code].sm.set(d, rows.get(code)); officialShareAdds++; }
+      }
+    }
+    const lastPrice = latestCommon('pm', codes);
+    if (lastPrice) {
+      const shareDates = [...byCode[codes[0]].sm.keys()].filter((d) => codes.every((c) => byCode[c].sm.has(d)));
+      const need = shareDates.filter((d) => d > lastPrice && !codes.every((c) => byCode[c].pm.has(d))).sort();
+      if (need.length) {
+        const beg = lastPrice.replace(/-/g, '');
+        const prices = await mapLimit(etfFile.etfs, 4, async (e) => fetchEastmoneyCloses(e.code, e.exchange, beg));
+        let checked = 0;
+        etfFile.etfs.forEach((e, k) => {
+          for (const d of need) {
+            const p = prices[k].get(d);
+            if (Number.isFinite(p) && p > 0 && !byCode[e.code].pm.has(d)) { byCode[e.code].pm.set(d, p); officialPriceAdds++; }
+          }
+          if (prices[k].has(lastPrice)) { checked++; if (prices[k].get(lastPrice) !== byCode[e.code].pm.get(lastPrice)) console.warn('Eastmoney overlap mismatch', e.code, lastPrice, prices[k].get(lastPrice), byCode[e.code].pm.get(lastPrice)); }
+        });
+        console.log('official price overlap checked', checked, 'of', codes.length);
+      }
+    }
+    console.log('official supplement added', officialShareAdds, 'share points and', officialPriceAdds, 'price points');
+  } catch (err) {
+    console.warn('official supplement skipped after error:', err.message);
+  }
+
   const remoteCommon = [...byCode[codes[0]].sm.keys()].filter((d) => {
     if (d < meta.baseline_date) return false;
     return codes.every((c) => byCode[c].sm.has(d) && byCode[c].pm.has(d));
@@ -116,6 +217,8 @@ async function main() {
   meta.as_of = common[common.length - 1];
   meta.upstream_generated_at = remoteMeta.generated_at || meta.upstream_generated_at;
   meta.upstream_trade_date = remoteMeta.trade_date || meta.upstream_trade_date;
+  meta.source = 'H-Jett/etf-radar + 上交所/深交所逐日份额 + 东方财富收盘价 + 天天基金季报披露';
+  meta.official_supplement = 'H-Jett 深市份额滞后时用深交所 fund_jjgm 官方逐日接口补齐；H-Jett 尚未收录的新交易日：沪市份额补自上交所 ETF 规模接口，深市份额补自深交所 fund_jjgm，收盘价补自东方财富日K；重叠日已与 H-Jett 核对。';
   fs.writeFileSync(path.join(SRC, 'meta.json'), JSON.stringify(meta, null, 1));
 
   // 3) rebuild static docs/data.
