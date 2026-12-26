@@ -42,6 +42,21 @@ test('official feeds can advance all days without the mirror, incomplete days ca
   assert.equal(old.dates.length,3);
 });
 
+test('a late single-instrument retry fills gaps before consulting the mirror',async()=>{
+  const calls=[], coverage={};
+  const result=await refreshDaily({...requests,coverage,
+    fetchSzseShareHistory:async (code,start,end,retry)=>{
+      calls.push([code,retry]);
+      return retry ? new Map([[end,6]]) : new Map(days.slice(0,-1).map(d=>[d,6]));
+    },
+    fetchJSON:async()=>{throw Error('unnecessary backup')},
+  });
+  assert.deepEqual(calls,[['b',false],['b',true]]);
+  assert.equal(result.end,days.at(-1));
+  assert.equal(coverage.direct,2);
+  assert.equal(coverage.mirror,0);
+});
+
 test('coverage distinguishes late reporting, missing NAVs and an unavailable calendar',()=>{
   const raw=JSON.parse(fs.readFileSync('docs/data/index.json','utf8')).archive;
   const daily={...raw.daily,dates:raw.daily.dates.filter(d=>d<=days[2]),end:days[2]};

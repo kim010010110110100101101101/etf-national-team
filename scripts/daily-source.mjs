@@ -92,12 +92,25 @@ export async function refreshDaily({ old, etfs, target, fetchSseShares, fetchSzs
       for (const {code,exchange} of etfs)
         if (exchange === 'sh' && rows?.get(code)>0) shares[code].set(d,rows.get(code));
     });
-    await mapLimit(etfs.filter(e => e.exchange === 'sz'), 3, async ({code}) => {
-      shares[code] = await safe('深交所份额 '+code, () => fetchSzseShareHistory(code,start,end));
-    });
+    const szCodes = etfs.filter(e=>e.exchange==='sz');
+    const loadSzse = async ({code},retry=false) => {
+      const rows = await safe('深交所份额 '+code, () => fetchSzseShareHistory(code,start,end,retry));
+      for (const [d,v] of rows) if (v>0) shares[code].set(d,v);
+    };
+    await mapLimit(szCodes,3,e=>loadSzse(e));
     await mapLimit(etfs, 4, async ({code,exchange}) => {
       prices[code] = await safe('收盘价 '+code, () => fetchCloses(code,exchange));
     });
+    // Repeat only the missing requests after the unrelated quote work. Runners
+    // sometimes time out on the first batch while subsequent requests succeed.
+    const retry = szCodes.filter(e=>wanted.some(d=>!shares[e.code].has(d)));
+    if (retry.length) {
+      console.log('Delayed SZSE retry',retry.map(e=>e.code));
+      await mapLimit(retry,2,e=>loadSzse(e,true));
+      const recovered = retry.filter(e=>shares[e.code].has(end)).length;
+      console.log('SZSE coverage after retry',recovered,'of',retry.length);
+      if (recovered<retry.length) warn('深交所历史份额接口部分不可用');
+    }
   }
   const valid = x => Number.isFinite(x) && x > 0;
   const complete = (c,d) => valid(shares[c].get(d)) && valid(prices[c]?.get(d));
