@@ -2,6 +2,8 @@
 
 GitHub 仓库：<https://github.com/kim010010110110100101101101/etf-national-team>
 
+在线页面：<https://kim010010110110100101101101.github.io/etf-national-team/>
+
 一个**纯静态、可直接部署 GitHub Pages** 的本地 Node 项目：用公开的日度份额、收盘价和定期报告，浏览 22 只宽基 ETF 的汇金系 H0 固定基准、日/周/月/季分期、季报校准与 20% 上界约束。
 
 不需要服务器、不需要 SQLite、没有前端依赖。数据是 `docs/data/*.json`，页面是原生 JS + Canvas。
