@@ -92,6 +92,7 @@ try {
       cal: calibrations.length, pending: periods.quarter.filter(p=>!p.cal).length};
   })()`);
   const w = exp.windows;
+  assert(await evaluate("document.querySelector('main > :first-child')?.id === 'trend' && document.querySelector('.top-nav a')?.hash === '#trend'"), 'trend leads page and navigation');
   assert(await evaluate("document.querySelectorAll('#tradeRows tr').length") === 22, '22 funds on the monitor');
   await click('#scopeTabs [data-scope=chips]');
   assert(await evaluate("document.querySelectorAll('#tradeRows tr').length") === 7, '7 chip funds');

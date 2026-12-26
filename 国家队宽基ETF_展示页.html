@@ -69,10 +69,7 @@ button { color: inherit; }
 .as-of b { color: var(--ink); font-weight: 650; font-variant-numeric: tabular-nums; }
 .status-dot { width: 7px; height: 7px; border-radius: 50%; background: #1c9a80; display: inline-block; box-shadow: 0 0 0 3px rgba(28,154,128,.13); }
 
-.monitor-intro { padding: 28px 0 0; display: flex; align-items: baseline; gap: 12px 24px; flex-wrap: wrap; }
-.monitor-intro h1 { font-size: clamp(24px,3vw,32px); margin: 0; letter-spacing: -.04em; }
-.monitor-intro p, .section-break span { margin: 0; font-size: 13px; color: #50677e; }
-.monitor-intro a { white-space: nowrap; }
+.section-break span { margin: 0; font-size: 13px; color: #50677e; }
 .eyebrow { font-size: 11px; letter-spacing: .15em; font-weight: 750; margin: 0 0 15px; color: var(--blue); }
 #monitor { margin-top: 16px; padding-top: 20px; }
 .monitor-tools, .compare-head, .section-break { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
@@ -129,15 +126,12 @@ button { color: inherit; }
   .monitor-grid { gap: 18px; }
 }
 @media (max-width: 940px) {
-  .monitor-intro { gap: 4px; flex-direction: column; }
   .monitor-grid { grid-template-columns: minmax(0, 1fr); }
   .monitor-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 0; }
   .monitor-stats > div:nth-child(3) { border: 0; }
   .daily .table-wrap { max-height: 258px; }
 }
 @media (max-width: 580px) {
-  .monitor-intro { padding-top: 18px; }
-  .monitor-intro p { font-size: 12px; }
   .monitor-stats { padding: 12px 0; margin: 12px 0 18px; }
   .monitor-stats > div { padding: 0 9px; }
   .monitor-stats .stat-label, .monitor-caption { font-size: 10.5px; }
@@ -164,11 +158,12 @@ button { color: inherit; }
 .stat-sub { min-height: 19px; margin: 7px 0 0; color: #74869a; font-size: 11.5px; line-height: 1.55; }
 .stat-quarter .stat-value, .stat-value.stat-quarter { font-size: 29px; letter-spacing: -.03em; }
 
-.panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); margin-top: 19px; padding: 26px 28px 24px; box-shadow: var(--shadow); scroll-margin-top: 90px; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); margin-top: 19px; padding: 26px 28px 24px; box-shadow: var(--shadow); }
 .panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; }
 .panel-title { min-width: 0; }
 .kicker { font-size: 10px; letter-spacing: .15em; font-weight: 750; color: var(--blue); margin-bottom: 5px; }
 .panel h2 { margin: 0; font-size: 25px; line-height: 1.3; letter-spacing: -.025em; }
+#chartTitle { margin: 0; font-size: clamp(21px, 2.2vw, 30px); letter-spacing: -.035em; line-height: 1.3; }
 .sub { margin: 8px 0 0; color: var(--muted); font-size: 13px; line-height: 1.65; max-width: 850px; }
 .chart-value-box { flex: none; text-align: right; border-left: 1px solid var(--line); padding-left: 22px; min-width: 175px; }
 .chart-value-box .eyebrow { color: #8193a5; margin-bottom: 5px; font-size: 10px; }
@@ -199,6 +194,8 @@ button { color: inherit; }
 .chart-tooltip .tt-main { color: #8fdcd5; font-weight: 700; }
 .chart-tooltip .tt-sub { color: #b6c9dc; }
 .chart-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; border-top: 1px solid var(--line-soft); margin-top: 12px; padding-top: 12px; font-size: 11.5px; color: #7e91a5; }
+#chartFoot { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.chart-foot a { font-weight: 600; }
 .count-chip { background: #f0f6fd; color: #365f89; font-size: 11.5px; border: 1px solid #d9e7f5; padding: 5px 11px; border-radius: 999px; white-space: nowrap; }
 
 .table-wrap { border: 1px solid var(--line); border-radius: 14px; overflow: auto; background: #fff; }
@@ -343,11 +340,24 @@ code { font-family: var(--mono); font-size: .92em; background: #edf4fb; padding:
   .footer-inner { padding: 18px 0 20px; }
 }
 @media (max-width: 540px) {
+  .chart-panel { margin-top: 12px; padding-top: 15px; }
+  .chart-panel .panel-head { gap: 8px; }
+  .chart-panel .sub { font-size: 12px; margin-top: 5px; }
+  .chart-panel .chart-value-box { gap: 1px 10px; }
+  .chart-panel .eyebrow, #windowLabel { display: none; }
+  .chart-panel .chart-big strong { font-size: 24px; }
+  .chart-panel .delta { font-size: 11px; }
+  .chart-panel .toolbar { gap: 8px; margin: 10px 0 4px; }
+  #freqTabs { width: 100%; }
+  #freqTabs button { flex: 1; padding: 6px 0; }
+  .chart-options { justify-content: space-between; gap: 6px; }
+  .chart-options .metric-pick { gap: 4px; }
+  .chart-options select { padding: 7px 5px; }
+  #trendChart { height: clamp(230px, 37svh, 320px); }
   .monitor-tools .metric-pick { gap: 4px; }
   #monitorDay { padding: 6px 3px; }
   .as-of { font-size: 0; gap: 4px; }
   .as-of b { font-size: 11px; }
-  .monitor-intro a { white-space: normal; }
   .summary-grid { grid-template-columns: 1fr; }
   .snapshot-grid { grid-template-columns: 1fr; }
   .panel h2 { font-size: 21px; }
@@ -359,6 +369,9 @@ code { font-family: var(--mono); font-size: .92em; background: #edf4fb; padding:
   .weight-cell { min-width: 88px; }
   .constraint-notes { font-size: 11px; }
   .dlg-value { margin-left: 0; width: 100%; text-align: right; }
+}
+@media (max-width: 370px) {
+  #chartTypeLabel { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 .daily h2 { margin: 5px 0 15px; }
 .trade-wrap td { vertical-align: middle; }
@@ -378,9 +391,10 @@ code { font-family: var(--mono); font-size: .92em; background: #edf4fb; padding:
         <span class="brand-text"><strong>国家队宽基ETF</strong><small>汇金系持仓基准</small></span>
       </a>
       <nav class="top-nav" aria-label="页面导航">
+        <a href="#trend">走势</a>
         <a href="#monitor">每日监测</a>
         <a href="#trade">交易明细</a>
-        <a href="#trend">历史走势</a>
+        <a href="#periods">分期明细</a>
         <a href="#snapshots">汇金披露</a>
         <a href="#calibration">季报校准</a>
         <a href="#method">口径</a>
@@ -390,12 +404,57 @@ code { font-family: var(--mono); font-size: .92em; background: #edf4fb; padding:
   </header>
 
   <main id="main" class="wrap">
-    <section class="monitor-intro">
-      <h1>ETF 资金与持仓观察</h1>
-      <p>每日监测覆盖全部持有人，无法识别汇金买卖。<a href="#snapshots">查看汇金历史披露与持仓假设 →</a></p>
+    <section class="panel chart-panel" id="trend" aria-labelledby="chartTitle">
+      <div class="panel-head">
+        <div class="panel-title">
+          <div class="kicker">01 / 走势</div>
+          <h1 id="chartTitle">上市份额 · 22只宽基合计</h1>
+          <p class="sub" id="chartSub">—</p>
+        </div>
+        <div class="chart-value-box">
+          <div class="eyebrow">期末值</div>
+          <div class="chart-big"><strong id="chartValue">—</strong><span id="chartValueUnit">亿份</span></div>
+          <div id="chartDelta" class="delta">—</div>
+        </div>
+      </div>
+      <div class="toolbar">
+        <div class="seg" id="freqTabs" role="group" aria-label="周期">
+          <button type="button" data-freq="day" aria-pressed="false">日</button>
+          <button type="button" data-freq="week" aria-pressed="false">周</button>
+          <button type="button" data-freq="month" aria-pressed="true">月</button>
+          <button type="button" data-freq="quarter" aria-pressed="false">季</button>
+        </div>
+        <span class="window-badge" id="windowLabel">—</span>
+        <div class="chart-options">
+          <div class="metric-pick">
+            <label for="metricSelect">图表指标</label>
+            <select id="metricSelect" aria-label="图表指标">
+              <option value="s" selected>上市份额</option>
+              <option value="v">H0基准市值</option>
+            </select>
+          </div>
+          <div class="metric-pick chart-type-pick">
+            <span id="chartTypeLabel">图表类型</span>
+            <div class="seg seg-compact" id="chartTypeTabs" role="group" aria-labelledby="chartTypeLabel">
+              <button type="button" data-chart="line" aria-pressed="true" aria-label="折线图">折线</button>
+              <button type="button" data-chart="bar" aria-pressed="false" aria-label="柱状图">柱状</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="chart-shell" id="trendShell">
+        <canvas id="trendChart" role="img" aria-labelledby="chartTitle">图表需要 JavaScript。</canvas>
+        <canvas id="trendHover" class="chart-hover-overlay" aria-hidden="true"></canvas>
+        <div id="chartTooltip" class="chart-tooltip" role="tooltip"></div>
+      </div>
+      <div class="chart-foot">
+        <div id="chartFoot"></div>
+        <a href="#periods">查看分期明细 →</a>
+      </div>
     </section>
 
     <section class="panel" id="monitor" aria-label="每日资金监测">
+      <div class="kicker">02 / 每日资金监测</div>
       <div class="monitor-tools">
         <div class="seg" id="scopeTabs" role="group" aria-label="监测样本">
           <button type="button" data-scope="broad" aria-pressed="true">宽基 · 22 只</button>
@@ -403,6 +462,7 @@ code { font-family: var(--mono); font-size: .92em; background: #edf4fb; padding:
         </div>
         <label class="metric-pick">交易日 <select id="monitorDay"></select></label>
       </div>
+      <p class="sub">监测覆盖全部持有人，无法识别汇金买卖。<a href="#snapshots">查看汇金历史披露 →</a></p>
       <p id="monitorWarning" class="callout callout-amber" hidden></p>
       <div class="monitor-stats" id="flowStats" aria-live="polite"></div>
       <div class="monitor-grid">
@@ -436,6 +496,7 @@ code { font-family: var(--mono); font-size: .92em; background: #edf4fb; padding:
     </section>
 
     <section class="panel" id="trade">
+      <div class="kicker">03 / 交易明细</div>
       <div class="monitor-tools">
         <h2 id="tradeTitle">交易明细</h2>
         <label class="metric-pick">排序
@@ -490,56 +551,10 @@ code { font-family: var(--mono); font-size: .92em; background: #edf4fb; padding:
       </article>
     </section>
 
-    <section class="panel chart-panel" id="trend">
-      <div class="panel-head">
-        <div class="panel-title">
-          <div class="kicker">01 / 走势</div>
-          <h2 id="chartTitle">上市份额 · 22只宽基合计</h2>
-          <p class="sub" id="chartSub">—</p>
-        </div>
-        <div class="chart-value-box">
-          <div class="eyebrow">期末值</div>
-          <div class="chart-big"><strong id="chartValue">—</strong><span id="chartValueUnit">亿份</span></div>
-          <div id="chartDelta" class="delta">—</div>
-        </div>
-      </div>
-      <div class="toolbar">
-        <div class="seg" id="freqTabs" role="group" aria-label="周期">
-          <button type="button" data-freq="day" aria-pressed="false">日</button>
-          <button type="button" data-freq="week" aria-pressed="false">周</button>
-          <button type="button" data-freq="month" aria-pressed="true">月</button>
-          <button type="button" data-freq="quarter" aria-pressed="false">季</button>
-        </div>
-        <span class="window-badge" id="windowLabel">—</span>
-        <div class="chart-options">
-          <div class="metric-pick">
-            <label for="metricSelect">图表指标</label>
-            <select id="metricSelect" aria-label="图表指标">
-              <option value="s" selected>上市份额</option>
-              <option value="v">H0基准市值</option>
-            </select>
-          </div>
-          <div class="metric-pick chart-type-pick">
-            <span id="chartTypeLabel">图表类型</span>
-            <div class="seg seg-compact" id="chartTypeTabs" role="group" aria-labelledby="chartTypeLabel">
-              <button type="button" data-chart="line" aria-pressed="true" aria-label="折线图">折线</button>
-              <button type="button" data-chart="bar" aria-pressed="false" aria-label="柱状图">柱状</button>
-            </div>
-          </div>
-        </div>
-      </div>
-      <div class="chart-shell" id="trendShell">
-        <canvas id="trendChart" role="img" aria-labelledby="chartTitle">图表需要 JavaScript。</canvas>
-        <canvas id="trendHover" class="chart-hover-overlay" aria-hidden="true"></canvas>
-        <div id="chartTooltip" class="chart-tooltip" role="tooltip"></div>
-      </div>
-      <div class="chart-foot" id="chartFoot"></div>
-    </section>
-
     <section class="panel" id="periods">
       <div class="panel-head">
         <div class="panel-title">
-          <div class="kicker">02 / 分期明细</div>
+          <div class="kicker">04 / 分期明细</div>
           <h2>期末数据表</h2>
           <p class="sub" id="periodsSub">—</p>
         </div>
@@ -566,7 +581,7 @@ code { font-family: var(--mono); font-size: .92em; background: #edf4fb; padding:
     <section class="panel" id="etfs">
       <div class="panel-head">
         <div class="panel-title">
-          <div class="kicker">03 / ETF 明细</div>
+          <div class="kicker">05 / ETF 明细</div>
           <h2>22只宽基ETF · 2025年末固定基准</h2>
           <p class="sub">按最新 H0 基准市值排序。点击任意一行，查看单只ETF的日/周/月/季序列。</p>
         </div>
@@ -590,10 +605,22 @@ code { font-family: var(--mono); font-size: .92em; background: #edf4fb; padding:
       <p class="footnote">H0 = 2025年报上市基金前十名持有人中的汇金系账户（汇金投资、汇金资管及汇金资管专户）合计；22只宽基中未发现社保/证金/养老金进入前十。权重按 H0 基准市值计算。点击行可看单只 ETF 的完整序列。</p>
     </section>
 
+    <section class="panel" id="snapshots">
+      <div class="panel-head">
+        <div class="panel-title">
+          <div class="kicker">06 / 具名披露</div>
+          <h2>汇金系历史持仓快照</h2>
+          <p class="sub">半年报/年报中的实际披露值，而非固定基准推算。2024-06-30 起 22 只全部有记录。</p>
+        </div>
+      </div>
+      <div class="snapshot-grid" id="snapshotGrid"></div>
+      <p class="footnote">H0 合计单位为亿份，市值为披露份额 × 该日收盘价（亿元），占比按当日上市总份额计算。2025-12-31 的 H0 是后续 H0固定基准的基数。</p>
+    </section>
+
     <section class="panel" id="calibration">
       <div class="panel-head">
         <div class="panel-title">
-          <div class="kicker">04 / CALIBRATION</div>
+          <div class="kicker">07 / 季报校准</div>
           <h2>季报校准</h2>
           <p class="sub">季度报告公布后，用「期末基金份额总额」作为季末官方口径；同时把与交易所上市份额的差记录下来。</p>
         </div>
@@ -625,22 +652,10 @@ code { font-family: var(--mono); font-size: .92em; background: #edf4fb; padding:
       <p class="footnote">季报总份额用于季末上限与披露检查，日度序列保留交易所上市份额。差异率 =（季报基金总份额 − 日度上市份额）/ 日度上市份额。</p>
     </section>
 
-    <section class="panel" id="snapshots">
-      <div class="panel-head">
-        <div class="panel-title">
-          <div class="kicker">05 / 具名披露</div>
-          <h2>汇金系历史持仓快照</h2>
-          <p class="sub">半年报/年报中的实际披露值，而非固定基准推算。2024-06-30 起 22 只全部有记录。</p>
-        </div>
-      </div>
-      <div class="snapshot-grid" id="snapshotGrid"></div>
-      <p class="footnote">H0 合计单位为亿份，市值为披露份额 × 该日收盘价（亿元），占比按当日上市总份额计算。2025-12-31 的 H0 是后续 H0固定基准的基数。</p>
-    </section>
-
     <section class="panel" id="constraints">
       <div class="panel-head">
         <div class="panel-title">
-          <div class="kicker">06 / 情景推算 · 非实际持仓</div>
+          <div class="kicker">08 / 情景推算 · 非实际持仓</div>
           <h2>持仓假设与 20% 约束</h2>
           <p class="sub">NIFD 2026H1 的 14 只样本（含 510230 金融ETF）。上限不是点估计，只能用来排除不可能的全流量归属。</p>
         </div>
@@ -672,7 +687,7 @@ code { font-family: var(--mono); font-size: .92em; background: #edf4fb; padding:
     <section class="panel method" id="method">
       <div class="panel-head">
         <div class="panel-title">
-          <div class="kicker">07 / METHOD</div>
+          <div class="kicker">09 / 计算口径</div>
           <h2>口径、局限与数据来源</h2>
         </div>
       </div>
