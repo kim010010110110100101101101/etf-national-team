@@ -110,6 +110,7 @@ try {
   fs.writeFileSync('/tmp/etf_hover_shot.png', Buffer.from(hoverShot.data, 'base64'));
   assert(hover.index != null && hover.label && hover.painted > 100 && hover.tip === 'block', 'hover shows vertical guide and date badge');
   assert(hover.tipText.includes(hover.label), 'hover date badge matches tooltip date');
+  assert(hover.tipText.includes('上市份额') && !hover.tipText.includes('H0基准市值'), 'share tooltip shows only the selected share metric');
   const hoverCleared = await evaluate(`(() => {
     const c = document.getElementById('trendChart');
     c.dispatchEvent(new PointerEvent('pointerleave'));
@@ -151,6 +152,15 @@ try {
   assert(sValue.startsWith('上市份额') && sValue.includes('4,452.98') && sValue.endsWith('亿份'), 'metric switch -> listed share (Q4 partial)');
 
   await evaluate("(() => { const s=document.getElementById('metricSelect'); s.value='v'; s.dispatchEvent(new Event('change',{bubbles:true})); return true; })()");
+  const vHover = await evaluate(`(() => {
+    const c = document.getElementById('trendChart'); const r = c.getBoundingClientRect();
+    c.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: r.left + r.width * 0.5, clientY: r.top + r.height * 0.5 }));
+    const t = document.getElementById('chartTooltip').innerText;
+    c.dispatchEvent(new PointerEvent('pointerleave'));
+    return t;
+  })()`);
+  console.log(vHover);
+  assert(vHover.includes('H0基准市值') && !vHover.includes('上市份额'), 'H0 tooltip shows only the selected H0 metric');
   await evaluate("(() => { const e=document.getElementById('etfSearch'); e.value='510300'; e.dispatchEvent(new Event('input',{bubbles:true})); return true; })()");
   assert(await evaluate("document.querySelectorAll('#etfBody tr[data-code]').length") === 1, 'ETF search -> 1 result');
   await evaluate("(() => { const e=document.getElementById('etfSearch'); e.value=''; e.dispatchEvent(new Event('input',{bubbles:true})); return true; })()");
@@ -168,12 +178,13 @@ try {
     const d = h.getContext('2d').getImageData(0, 0, h.width, h.height).data;
     let painted = 0;
     for (let i = 3; i < d.length; i += 4) if (d[i]) painted++;
-    const out = { index: h.dataset.index, label: h.dataset.label, painted, tip: document.getElementById('dlgTooltip').style.display };
+    const out = { index: h.dataset.index, label: h.dataset.label, painted, tip: document.getElementById('dlgTooltip').style.display, tipText: document.getElementById('dlgTooltip').innerText };
     c.dispatchEvent(new PointerEvent('pointerleave'));
     return out;
   })()`);
   console.log(dialogHover);
   assert(dialogHover.index != null && dialogHover.label && dialogHover.painted > 100 && dialogHover.tip === 'block', 'dialog chart hover shows guide and date badge');
+  assert(dialogHover.tipText.includes('H0基准市值') && !dialogHover.tipText.includes('上市份额') && !dialogHover.tipText.includes('季报'), 'dialog tooltip follows selected H0 metric only');
   const dlgType = await evaluate("({type: window.__APP_STATE__.chartType, pressedLine: document.querySelector('#dlgChartTypeTabs [data-chart=line]').getAttribute('aria-pressed'), pressedBar: document.querySelector('#dlgChartTypeTabs [data-chart=bar]').getAttribute('aria-pressed')})");
   console.log(dlgType);
   assert(dlgType.type === 'bar' && dlgType.pressedBar === 'true' && dlgType.pressedLine === 'false', 'dialog inherits shared bar chart type');

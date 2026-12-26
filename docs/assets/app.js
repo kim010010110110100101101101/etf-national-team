@@ -420,11 +420,14 @@ function tooltipHTML(p, opts) {
   const pv = p.dv != null && (p.v - p.dv) ? (p.dv / (p.v - p.dv) * 100) : null;
   const ps = p.ds != null && (p.s - p.ds) ? (p.ds / (p.s - p.ds) * 100) : null;
   let s = `<strong>${head}${p.partial ? ' · 进行中' : ''}</strong>`;
-  s += `<div>H0基准市值 <span class="tt-main">${fnum(p.v, 1)} 亿元</span></div>`;
-  s += `<div class="tt-sub">较上期 ${p.dv == null ? '—' : signed(p.dv, 1) + ' 亿元'}${pv != null ? `（${pv.toFixed(2)}%）` : ''}</div>`;
-  s += `<div>上市份额 <b>${fnum(p.s, 2)} 亿份</b></div>`;
-  s += `<div class="tt-sub">较上期 ${p.ds == null ? '—' : signed(p.ds, 2) + ' 亿份'}${ps != null ? `（${ps.toFixed(2)}%）` : ''}</div>`;
-  if (p.cal) s += `<div class="tt-sub">季报 ${fnum(p.cal.report, 2)} · 差 ${signed(p.cal.diff, 2)}</div>`;
+  if (opts.metric === 'v') {
+    s += `<div>H0基准市值 <span class="tt-main">${fnum(p.v, 1)} 亿元</span></div>`;
+    s += `<div class="tt-sub">较上期 ${p.dv == null ? '—' : signed(p.dv, 1) + ' 亿元'}${pv != null ? `（${pv.toFixed(2)}%）` : ''}</div>`;
+  } else {
+    s += `<div>上市份额 <span class="tt-main">${fnum(p.s, 2)} 亿份</span></div>`;
+    s += `<div class="tt-sub">较上期 ${p.ds == null ? '—' : signed(p.ds, 2) + ' 亿份'}${ps != null ? `（${ps.toFixed(2)}%）` : ''}</div>`;
+    if (p.cal) s += `<div class="tt-sub">季报 ${fnum(p.cal.report, 2)} · 差 ${signed(p.cal.diff, 2)}</div>`;
+  }
   return s;
 }
 
