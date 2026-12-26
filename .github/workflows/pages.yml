@@ -49,7 +49,7 @@ jobs:
           else
             git config user.name 'github-actions[bot]'
             git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-            git add data/source docs/data
+            git add data/source docs/data 国家队宽基ETF_展示页.html
             git commit -m "data: refresh $(date -u +%F)"
             git push
           fi

@@ -120,6 +120,7 @@ async function main() {
 
   // 3) rebuild static docs/data.
   execFileSync(process.execPath, [path.join(ROOT, 'scripts/build.mjs')], { cwd: ROOT, stdio: 'inherit' });
+  execFileSync(process.execPath, [path.join(ROOT, 'scripts/build-standalone.mjs')], { cwd: ROOT, stdio: 'inherit' });
 }
 
 main().catch((err) => { console.error('refresh failed:', err); process.exit(1); });

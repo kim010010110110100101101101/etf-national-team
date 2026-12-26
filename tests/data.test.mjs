@@ -126,3 +126,24 @@ test('all 22 per-ETF files exist and match the aggregate at latest date', () => 
   assert.ok(Math.abs(sumS - index.meta.listedShare) < 0.05);
   assert.ok(Math.abs(sumV - index.meta.h0Value) < 0.3);
 });
+
+test('single-file offline page embeds the complete dashboard data', () => {
+  const html = fs.readFileSync(path.join(ROOT, '国家队宽基ETF_展示页.html'), 'utf8');
+  assert.ok(html.includes('<style>'));
+  assert.ok(html.includes('window.__ETF_INLINE_DATA__'));
+  assert.ok(!html.includes('src="./assets/app.js"'));
+  assert.ok(!html.includes('href="./assets/style.css"'));
+  const marker = 'window.__ETF_INLINE_DATA__ = ';
+  const start = html.indexOf(marker);
+  const end = html.indexOf(';</script>', start);
+  assert.ok(start >= 0 && end > start);
+  const payload = JSON.parse(html.slice(start + marker.length, end));
+  assert.equal(payload.index.meta.asOf, index.meta.asOf);
+  assert.equal(payload.index.meta.h0Value, index.meta.h0Value);
+  assert.equal(payload.index.etfs.length, 22);
+  assert.equal(Object.keys(payload.etfs).length, 22);
+  assert.equal(payload.etfs['510300'].series.day.length, 60);
+  const q3 = payload.etfs['510300'].series.quarter.find((x) => x.l === '2026Q3');
+  assert.ok(q3.cal && q3.cal.diff === 0);
+  assert.equal(payload.etfs['510300'].series.quarter.at(-1).partial, true);
+});

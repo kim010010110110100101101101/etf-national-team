@@ -52,9 +52,13 @@ function showLoadError(message) {
 
 async function main() {
   try {
-    const res = await fetch(new URL('./data/index.json', document.baseURI), { cache: 'no-store' });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    state.data = await res.json();
+    if (window.__ETF_INLINE_DATA__) {
+      state.data = window.__ETF_INLINE_DATA__.index;
+    } else {
+      const res = await fetch(new URL('./data/index.json', document.baseURI), { cache: 'no-store' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      state.data = await res.json();
+    }
   } catch (err) {
     console.error(err);
     showLoadError('数据加载失败。请通过 GitHub Pages 或本地预览（npm run preview）打开；读取 data/index.json 失败：' + String(err));
@@ -269,9 +273,15 @@ async function openEtf(code) {
   $('dlgTableBody').innerHTML = '';
   $('dlgWindow').textContent = '载入中…';
   try {
-    const res = await fetch(new URL(`./data/etf/${code}.json`, document.baseURI), { cache: 'no-store' });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const j = await res.json();
+    let j;
+    if (window.__ETF_INLINE_DATA__) {
+      j = window.__ETF_INLINE_DATA__.etfs[code];
+      if (!j) throw new Error('内嵌数据缺少 ' + code);
+    } else {
+      const res = await fetch(new URL(`./data/etf/${code}.json`, document.baseURI), { cache: 'no-store' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      j = await res.json();
+    }
     if (!state.dlg || state.dlg.code !== code) return;
     state.dlg.data = j;
     fillDialogHead();

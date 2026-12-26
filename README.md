@@ -6,6 +6,8 @@
 
 ![dashboard preview](docs/preview.png)
 
+> **只想看页面？** 直接双击项目根目录的 **[国家队宽基ETF_展示页.html](国家队宽基ETF_展示页.html)**，或运行 `npm run preview` 后打开 <http://127.0.0.1:4173/>。单文件页把 22 只 ETF 的全部序列、样式和脚本都内嵌在一个 HTML 里，`file://` 也能完整交互，不需要起服务。
+
 ## 快速看
 
 - 主图默认 **H0固定基准市值**：2025年报披露的汇金系 H0 × 当日收盘价。它只随价格变动，**不是实际持仓**。
@@ -19,13 +21,13 @@
 要求 Node.js >= 20（本次构建用 Node 22.12.0 验证）。项目没有第三方依赖。
 
 ```bash
-npm run build
+npm run build          # 生成 docs/data 和 单文件展示页
 npm run preview        # http://127.0.0.1:4173/
 npm test
 npm run check:browser  # 可选；需要 Google Chrome + 已运行的 preview 服务
 ```
 
-直接双击 `docs/index.html` 不行（浏览器在 file:// 下不允许 fetch JSON）；用 `npm run preview` 或 GitHub Pages。
+`docs/index.html` 通过 fetch 读取拆分后的 JSON，所以不要直接双击它（浏览器在 file:// 下不允许 fetch）。想直接双击查看，请用根目录的 **`国家队宽基ETF_展示页.html`**（单文件内嵌数据）；`npm run build` 会自动重新生成它。用 `npm run preview` 或 GitHub Pages 则是完整的多文件版本。
 
 ## 部署到 GitHub Pages
 
