@@ -1,8 +1,8 @@
 import { initNavigation, saveDashboardURL } from './navigation.js?v=20261226-8';
-import { initMonitor } from './monitor.js?v=20261226-8';
+import { initMonitor } from './monitor.js?v=20261226-9';
 import { makeView } from './history.js?v=20261226-8';
 import { initMargin } from './margin.js?v=20261226-8';
-import { labTable, sourceLink } from './research.js?v=20261226-8';
+import { labTable, sourceLink } from './research.js?v=20261226-9';
 
 const FREQ = ['day', 'week', 'month', 'quarter'];
 const FNAME = { day: '日', week: '周', month: '月', quarter: '季' };

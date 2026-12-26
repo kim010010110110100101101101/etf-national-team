@@ -407,8 +407,10 @@ code { font-family: var(--mono); font-size: .92em; background: #edf4fb; padding:
   .chart-options .metric-pick button { padding:7px 10px; }
   .lab .table-wrap td:first-child { max-width:126px; white-space:normal; }
 }
-.window-summary { margin-top:24px; border-top:1px solid var(--line-soft); padding-top:20px; }
-.window-summary h2 { font-size:17px; }
+.window-summary, #periodSummary { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; }
+.window-summary { justify-content: space-between; margin-top: 18px; border-top: 1px solid var(--line-soft); padding-top: 14px; }
+#periodSummary { font-size: 13px; color: #445e76; font-variant-numeric: tabular-nums; }
+#periodSummary strong { color: var(--ink); }
 #headerAsOf.in-replay { color:#ad590a; }
 
 /* 沪深京融资融券 */

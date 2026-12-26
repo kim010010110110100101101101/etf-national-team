@@ -88,26 +88,6 @@ export function renderResearch(t, names, span, { $, fnum, signed, deltaClass, ri
         pct(r.redemption),pct(r.discount),colored(r.streak,'',0),pct(r.tail),colored(r.tailDiff)]));
   }
 
-  if (page === 'monitor') {
-    const compareRows = [[wideCodes,'宽基 · 22 只','000300','沪深300'],[chipCodes,'半导体 · 7 只','980017','国证芯片']];
-    $('periodSummary').innerHTML = labTable(['样本 · '+n+' 日','估算净额（亿元）','净流入率','参照指数','区间涨跌','最近连续同向','连续期净额（亿元）'],
-      compareRows.map(([group,name,index,label]) => {
-        const b = basket(t,group,n), closes = t.research.indices[index];
-        const base = closes[t.end-n], latest = closes[t.end];
-        const pct = base > 0 && latest > 0 ? (latest/base-1)*100 : null;
-        let amount = 0, length = 0, sign;
-        for (let i=t.end; i>t.end-n; i--) {
-          const value = basket(t,group,1,i).flow;
-          if (!value || (sign && sign !== Math.sign(value))) break;
-          sign = Math.sign(value);
-          amount += value;
-          length++;
-        }
-        return [name,colored(b.flow),colored(b.rate,'%'),label,colored(pct,'%'),
-          length ? length+' 日'+(sign>0?'净申购':'净赎回') : '—',length ? colored(amount) : '—'];
-      }));
-  }
-
   if (page === 'peers') {
     $('groupDate').textContent = `${t.dates[t.end-n+1]} 至 ${date} · ${n} 日`;
     const peers = Object.entries(families).filter(([,group]) => group.every(c => wideCodes.includes(c))).map(([name,group]) => {

@@ -1,5 +1,5 @@
-import { exclude, risk } from './finance.js?v=20261226-6';
-import { renderResearch } from './research.js?v=20261226-8';
+import { basket, exclude, risk } from './finance.js?v=20261226-6';
+import { renderResearch } from './research.js?v=20261226-9';
 import { saveDashboardURL } from './navigation.js?v=20261226-8';
 // Separate from the long-term H0 view. All comparisons use a common trading date.
 export function initMonitor(raw, { $, $$, fnum, signed, deltaClass, selectAsOf, views }) {
@@ -14,16 +14,14 @@ export function initMonitor(raw, { $, $$, fnum, signed, deltaClass, selectAsOf, 
   const total = list => list.every(Number.isFinite) ? list.reduce((a, b) => a + b, 0) : null;
   const params = new URLSearchParams(location.search);
   const dates = raw.daily.dates.slice(1);
-  let scope = params.get('scope') === 'chips' ? 'chips' : 'broad';
+  // The optional industry sample belongs only to the two research views.
+  let researchScope = ['#research','#alarms'].includes(location.hash) && params.get('scope') === 'chips' ? 'chips' : 'broad';
   let span = [5, 20, 60].includes(+params.get('span')) ? +params.get('span') : 5;
   // Non-trading-day links resolve backward only, never to a later session.
   const requested = params.get('date');
   let selected = requested && /^\d{4}-\d{2}-\d{2}$/.test(requested) ?
     dates.findLast(date => date <= requested) ?? dates[0] : dates.at(-1);
   let options = [];
-  const sample = () => data[scope];
-  const isChips = () => scope === 'chips';
-  const sampleName = () => isChips() ? '半导体' : '宽基';
   const method = $('exclusion');
   const invalidDate = params.has('date') && !dates.includes(params.get('date'));
   if ([...method.options].some(o => o.value === params.get('exclude'))) method.value = params.get('exclude');
@@ -37,10 +35,7 @@ export function initMonitor(raw, { $, $$, fnum, signed, deltaClass, selectAsOf, 
 
   function setBenchmarks() {
     // Only the comparison plot can be narrowed to a matching index family.
-    const groups = isChips() ? [
-      ['980017', '全部 7 只', null], ['980017', '国证芯片 3 只', ['159995', '159813', '159801']],
-      ['000685', '科创芯片 2 只', ['588200', '588290']],
-    ] : [
+    const groups = [
       ['000300', '全部 22 只', null], ['000300', '沪深300 4 只', ['510300', '510310', '510330', '159919']],
       ['000688', '科创50 2 只', ['588050', '588080']], ['399006', '创业板 3 只', ['159915', '159952', '159977']],
       ['000852', '中证1000 4 只', ['512100', '159845', '560010', '159629']],
@@ -77,7 +72,7 @@ export function initMonitor(raw, { $, $$, fnum, signed, deltaClass, selectAsOf, 
   }
 
   function renderTrades() {
-    $('tradeTitle').textContent = sampleName() + '交易明细 · ' + selected;
+    $('tradeTitle').textContent = '宽基交易明细 · ' + selected;
     const d = point();
     const key = sort.value === 'redemptions' ? 'flow' : sort.value;
     const direction = ['premium', 'redemptions'].includes(sort.value) ? 1 : -1;
@@ -91,7 +86,7 @@ export function initMonitor(raw, { $, $$, fnum, signed, deltaClass, selectAsOf, 
       const vol = r.ratio == null ? '—' : (r.unusual ? '<span class="tag tag-warn">放量</span> ' : '') + fnum(r.ratio, 2) + '×';
       const cols = [color(r.flow), color(units(r.delta), 3), color(r.rate, 2, '%'), color(r.pricePct, 2, '%'), color(r.premium, 3, '%'),
         fnum(r.turnover, 2), vol, fnum(r.close, 3), fnum(r.nav, 4), fnum(units(r.shares), 3)];
-      return '<tr data-code="' + r.code + '"><td><b>' + sample().names[r.code] + '</b><div class="etf-code">' +
+      return '<tr data-code="' + r.code + '"><td><b>' + data.broad.names[r.code] + '</b><div class="etf-code">' +
         r.code + ' ' + badge + '</div></td>' + cols.map(s => '<td class="num">' + s + '</td>').join('') + '</tr>';
     }).join('');
   }
@@ -106,15 +101,33 @@ export function initMonitor(raw, { $, $$, fnum, signed, deltaClass, selectAsOf, 
       ' 亿元 · 剔除后合计 ' + money(total(list.map(r => r.residual))) + ' 亿元';
   }
 
+  function renderPeriodSummary() {
+    const n = list.length, t = view.t;
+    const rate = basket(t, t.broad, n).rate;
+    const prices = t.research.indices['000300'];
+    const change = ratio(prices[t.end], prices[t.end-n]);
+    const sign = Math.sign(point().flow);
+    let days = 0, amount = 0;
+    for (let i=n-1; sign && i>=0 && Math.sign(list[i].flow) === sign; i--) {
+      days++;
+      amount += list[i].flow;
+    }
+    const streak = days ? '期末连续 ' + days + ' 日净' + (sign > 0 ? '申购' : '赎回') +
+      ' ' + color(amount) + ' 亿元' : point().flow == null ? '期末净额待补' : '期末净额为零';
+    $('periodSummary').innerHTML = '<strong>22 只宽基 · 近 ' + n + ' 日</strong>' +
+      '<span>净流入率 ' + color(rate,2,'%') + '</span><span>沪深300 ' + color(change,2,'%') + '</span>' +
+      '<span>' + streak + '</span>';
+  }
+
   function drawComparison() {
     const plot = $('comparePlot'), width = plot.clientWidth;
     if (!width) return;
     const choice = options[benchmark.selectedIndex], idx = choice.index;
-    const codes = choice.codes || Object.keys(sample().names);
-    const all = sample().days;
+    const codes = choice.codes || Object.keys(data.broad.names);
+    const all = data.broad.days;
     const span = list.length;
     const first = all.length - span;
-    const series = [sample().base, ...all.map(d => Object.fromEntries(d.rows.map(r => [r.code, r.comparable])))].slice(first);
+    const series = [data.broad.base, ...all.map(d => Object.fromEntries(d.rows.map(r => [r.code, r.comparable])))].slice(first);
     const shares = series.map(row => total(codes.map(c => row[c])));
     const closes = idx.closes.slice(first);
     const labels = [data.baseDate, ...all.map(d => d.date)].slice(first);
@@ -167,7 +180,14 @@ export function initMonitor(raw, { $, $$, fnum, signed, deltaClass, selectAsOf, 
 
   function render() {
     const page = document.documentElement.dataset.view;
-    const window = sample().days.slice(-span);
+    const scope = page === 'research' || page === 'alarms' ? researchScope : 'broad';
+    // Drop obsolete sector filters from saved monitor/trade links, keeping date and window.
+    const url = new URL(location.href);
+    if (scope === 'chips') url.searchParams.set('scope',scope);
+    else url.searchParams.delete('scope');
+    if (url.searchParams.has('group') && !options[benchmark.selectedIndex].codes) url.searchParams.delete('group');
+    if (url.href !== location.href) saveDashboardURL(url);
+    const window = data.broad.days.slice(-span);
     list = exclude(window, method.value);
     $('latestDay').disabled = selected === dates.at(-1);
     const adjustedDate = invalidDate && new URLSearchParams(location.search).get('date') === requested;
@@ -181,8 +201,8 @@ export function initMonitor(raw, { $, $$, fnum, signed, deltaClass, selectAsOf, 
     dateInput.value = selected;
     if (Object.hasOwn(views,page)) return views[page]();
     if (page === 'trade') return renderTrades();
-    renderResearch(view.t, sample().names, span, { $, fnum, signed, deltaClass, risk, page });
-    if (page !== 'monitor') return;
+    if (page !== 'monitor') return renderResearch(view.t, data[scope].names, span, { $, fnum, signed, deltaClass, risk, page });
+    renderPeriodSummary();
     $('sensitivity').textContent = list.length + ' 日剔除后（亿元）　' +
       ['双向金额','正金额','正份额','全期固定'].map((label,i) =>
         label + ' ' + money(total(exclude(window, ['absolute','positive','shares','fixed'][i]).map(d => d.residual)))
@@ -197,7 +217,6 @@ export function initMonitor(raw, { $, $$, fnum, signed, deltaClass, selectAsOf, 
   function update() {
     const u = new URL(location.href);
     u.searchParams.set('metric', $('metricSelect').value);
-    u.searchParams.set('scope', scope);
     u.searchParams.set('exclude',method.value);
     u.searchParams.set('span', span);
     const group = options[benchmark.selectedIndex];
@@ -221,10 +240,9 @@ export function initMonitor(raw, { $, $$, fnum, signed, deltaClass, selectAsOf, 
   method.onchange = update;
   $('scopeTabs').onclick = ev => {
     const key = ev.target.dataset.scope;
-    if (!key || key === scope) return;
-    scope = key;
-    setBenchmarks();
-    update();
+    if (!key || key === researchScope) return;
+    researchScope = key;
+    render();
   };
   $('spanTabs').onclick = ev => {
     if (!ev.target.dataset.span) return;

@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="跟踪22只宽基和7只半导体ETF的份额、净申赎估算、指数、折溢价及成交额，对照沪深京两融余额，独立展示汇金历史披露和持仓假设。">
+  <meta name="description" content="跟踪22只宽基ETF的份额、净申赎估算、指数、折溢价及成交额，对照沪深京两融余额，独立展示专题研究、汇金历史披露和持仓假设。">
   <meta name="color-scheme" content="light">
   <title>国家队宽基ETF · 汇金系持仓基准观察</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230b2540'/%3E%3Cpath d='M13 43 26 27l9 10 16-20' fill='none' stroke='%236ed6d1' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='51' cy='17' r='4' fill='%23f5a43d'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="./assets/style.css?v=20261226-8">
+  <link rel="stylesheet" href="./assets/style.css?v=20261226-9">
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主内容</a>
@@ -65,8 +65,8 @@
   </div>
   <div class="wrap" id="context">
     <p id="replayInfo" class="callout callout-amber" hidden></p>
-    <div id="filters" data-for="monitor trade research alarms peers exposure" hidden>
-      <div class="seg" id="scopeTabs" data-for="monitor trade research alarms" hidden role="group" aria-label="监测样本">
+    <div id="filters" data-for="monitor research alarms peers exposure" hidden>
+      <div class="seg" id="scopeTabs" data-for="research alarms" hidden role="group" aria-label="专题研究样本">
         <button type="button" data-scope="broad" aria-pressed="true">宽基 · 22 只</button>
         <button type="button" data-scope="chips" aria-pressed="false">半导体 · 7 只</button>
       </div>
@@ -223,7 +223,7 @@
 
     <section class="panel" id="monitor" hidden aria-label="每日资金监测">
       <div class="monitor-tools">
-        <h2>当日资金概况</h2>
+        <h2>22 只宽基 · 当日资金概况</h2>
         <a href="#trade" class="section-link">查看交易明细 →</a>
       </div>
       <p id="monitorWarning" class="callout callout-amber" hidden></p>
@@ -251,10 +251,9 @@
           <p id="flowTotal" class="footnote"></p>
         </div>
       </div>
-      <div class="lab window-summary">
-        <h2>宽基与半导体 · 同期对比</h2>
+      <div class="window-summary">
         <div id="periodSummary"></div>
-        <p class="footnote">同一窗口内，期末连续净赎回可以与全期净申购并存。指数反映成分股价格变化，ETF 份额反映全部持有人的净申赎，两者方向可以不同。连续天数仅在所选窗口内统计。<a href="#snapshots">汇金历史披露 →</a></p>
+        <a class="section-link" href="#snapshots">汇金历史披露 →</a>
       </div>
     </section>
 
@@ -519,7 +518,7 @@
       <details class="definition">
         <summary>净申赎、折溢价与放量</summary>
         <ul class="method-list">
-          <li><b>每日监测</b> 可按历史交易日截止，最长滚动 60 日。22 只宽基和 7 只半导体分别统计，均包括所有持有人。对照指数只作市场参照。份额变动可能受折算、转托管等影响。</li>
+          <li><b>每日监测</b> 仅统计 22 只宽基 ETF 的所有持有人，最长滚动 60 个交易日。连续申赎天数只统计所选窗口内截至期末的同向交易日。指数分组只影响对照图。份额变动可能受折算、转托管等影响。</li>
           <li><b>净申赎估算</b> 逐只计算相邻交易日上市份额之差 × 当日单位净值，再求和。折算日先将昨日份额乘以新旧比例。默认按金额绝对值剔除最多三只，金额相同按代码升序。区间剔除按全期正净额固定名单，属于事后敏感性分析。缺少组成数据的合计显示待补。二级市场转手不直接改变份额，实物申赎不能视为等额现金买卖。</li>
           <li><b>收盘折溢价</b> = 收盘价 / 单位净值 − 1，正为溢价，负为折价。放量倍数按成交额与此前 20 日平均成交额计算，任一日缺数时不作放量判断。</li>
         </ul>
@@ -633,6 +632,6 @@ npm run build</code></pre>
 
   <div id="loadError" class="load-error" hidden></div>
   <noscript><div class="noscript">此页需要 JavaScript 读取静态 JSON 数据。</div></noscript>
-  <script type="module" src="./assets/app.js?v=20261226-8"></script>
+  <script type="module" src="./assets/app.js?v=20261226-9"></script>
 </body>
 </html>
