@@ -140,7 +140,7 @@ function renderHealth({ status, daily }) {
     const label = document.createElement('strong'), badge = document.createElement('span');
     const day = document.createElement('b'), detail = document.createElement('small');
     label.textContent = row.label;
-    badge.className = 'tag '+(row.state==='齐备'?'tag-ok':row.state==='待补'?'tag-pending':'tag-warn');
+    badge.className = 'tag '+(row.state==='齐备'?'tag-ok':['待补','归档'].includes(row.state)?'tag-pending':'tag-warn');
     badge.textContent = row.state;
     day.textContent = row.asOf || '暂无完整日';
     detail.textContent = row.detail;

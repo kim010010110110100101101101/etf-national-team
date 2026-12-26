@@ -9,7 +9,7 @@ export function sessionTargets(rows, now = new Date()) {
   const sessions = days.filter(d => d !== today || hour >= 20);
   // Friday balances are due on the following trading day, including after long holidays.
   const marginDue = open && hour >= 11 ? days.at(-2) : sessions.at(-2);
-  return { expected:sessions.at(-1), marginDue, sessions, calendar:'深交所' };
+  return { expected:sessions.at(-1), marginDue, sessions, quoteSessions:days, calendar:'深交所' };
 }
 
 export async function calendar({ fetchJSON, fetchText, ua, warn, now = new Date() }) {
@@ -33,7 +33,8 @@ export async function calendar({ fetchJSON, fetchText, ua, warn, now = new Date(
       {headers:{'User-Agent':ua,Referer:'https://finance.sina.com.cn/'}});
     const sessions = rows.map(r=>r.day).filter(d=>d<=expected).sort();
     if (sessions.at(-1)!==expected || sessions.length<3) throw Error('Index calendar not current');
-    return { expected, sessions, marginDue:open && cn.getUTCHours() >= 11 ? prev : sessions.at(-2), calendar:'上交所与上证指数' };
+    return { expected, sessions, quoteSessions:open && expected < today ? [...sessions,today] : sessions,
+      marginDue:open && cn.getUTCHours() >= 11 ? prev : sessions.at(-2), calendar:'上交所与上证指数' };
   } catch (err) { warn('上交所日历',err); }
   return { expected:null, marginDue:null, calendar:null };
 }
@@ -49,8 +50,28 @@ export function fundNames(etfs, text) {
   });
 }
 
+// SZSE's current_size is truncated to 0.01 ten thousand units. The pre-open
+// float on trading day T is the previous session's post-close stock of shares.
+// Never assign that float to T, or infer an earlier session from calendar days.
+export function previousCloseShares(text, codes, sessions) {
+  const out = new Map();
+  for (const line of text.split('\n')) {
+    const code = line.match(/^v_sz(\d{6})="/)?.[1];
+    if (!codes.includes(code)) continue;
+    const q = line.split('~');
+    if (q[2] !== code || q[61] !== 'ETF' || !/^\d{14}$/.test(q[30])) continue;
+    const date = q[30].slice(0,8).replace(/^(\d{4})(\d{2})(\d{2})$/,'$1-$2-$3');
+    const i = sessions.indexOf(date);
+    const shares = Number(q[72]);
+    if (i < 1 || !Number.isSafeInteger(shares) || shares < 100 ||
+        shares !== Number(q[73]) || shares !== Number(q[76])) continue;
+    out.set(code, { date:sessions[i-1], shares:Math.trunc(shares/100)*100 });
+  }
+  return out;
+}
+
 export async function refreshDaily({ old, etfs, target, fetchSseShares, fetchSzseShareHistory,
-  fetchCloses, fetchJSON, mapLimit, warn }) {
+  fetchCloses, fetchJSON, fetchPreOpen, mapLimit, warn }) {
   const end = target.expected, start = old.dates.at(-3);
   if (!target.sessions?.includes(old.end)) {
     warn('缺少与上次收盘日重叠的交易日历');
@@ -96,6 +117,23 @@ export async function refreshDaily({ old, etfs, target, fetchSseShares, fetchSzs
       }
     });
   }
+  const sz = missing.filter(e=>e.exchange==='sz').map(e=>e.code);
+  if (sz.length && fetchPreOpen) {
+    const rows = await safe('腾讯盘前份额',async () =>
+      previousCloseShares(await fetchPreOpen(sz),sz,target.quoteSessions || target.sessions));
+    const used = [];
+    for (const [code,row] of rows) {
+      if (!wanted.includes(row.date) || shares[code].has(row.date)) continue;
+      const i = old.dates.indexOf(row.date);
+      if (i >= 0 && old.shares[code][i] !== row.shares) {
+        warn('盘前份额与归档不符，保留原值 '+code+' '+row.date);
+        continue;
+      }
+      shares[code].set(row.date,row.shares);
+      used.push(code);
+    }
+    if (used.length) warn('腾讯次日盘前份额核对 · '+used.length+' 只');
+  }
   const result = structuredClone(old);
   const verified = etfs.filter(e=>complete(e.code,end)).length;
   console.log('Fresh observations at',end,verified,'of',etfs.length);
@@ -103,7 +141,7 @@ export async function refreshDaily({ old, etfs, target, fetchSseShares, fetchSzs
     const missing = etfs.filter(e => !complete(e.code,d)).map(e => e.code);
     const i = old.dates.indexOf(d);
     if (missing.length) {
-      warn(d+' 份额或收盘价缺失 '+missing.join('、'));
+      if (i<0 || d===end) warn(d+(i<0?' 份额或收盘价缺失 ':' 沿用已核实归档 ')+missing.join('、'));
       if (i < 0) break; // Never bridge an incomplete session and mislabel a multi-day move.
       continue;
     }

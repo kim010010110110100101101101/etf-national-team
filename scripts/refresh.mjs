@@ -67,7 +67,10 @@ async function fetchSzseShareHistory(code, start, end) {
       errors.push(origin+' '+reason);
     }
   }
-  if (errors.length) warn('深交所 '+code+' '+errors.join(' / '));
+  if (errors.length) {
+    console.warn('SZSE',code,...errors);
+    warn('深交所历史份额接口部分不可用');
+  }
   return merged;
 }
 
@@ -160,8 +163,10 @@ async function main() {
       const {rows} = await quotes({code,exchange});
       return new Map(rows.map(([date,,price])=>[date,Number(price)]));
     };
+    const fetchPreOpen = codes => fetchText('https://qt.gtimg.cn/q='+codes.map(c=>'sz'+c).join(','),
+      {headers:{'User-Agent':BROWSER_UA,Referer:'https://gu.qq.com/'}});
     daily = await refreshDaily({old:daily,etfs,target,fetchSseShares,fetchSzseShareHistory,
-      fetchCloses,fetchJSON,mapLimit,warn});
+      fetchCloses,fetchJSON,fetchPreOpen,mapLimit,warn});
     console.log('Daily through',daily.end, 'target',target.expected);
     const actions = read('corporate_actions');
     await updateMarket({daily, etfs, file:file('market'), fetchJSON, mapLimit, ua:BROWSER_UA, actions, warn, quotes});

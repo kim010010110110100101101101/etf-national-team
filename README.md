@@ -98,7 +98,7 @@ npm run check:browser  # 可选；需要 Google Chrome + 已运行的 preview �
 
 | 内容 | 来源与更新方式 |
 |---|---|
-| 基金简称、上市份额 | [天天基金代码表](https://fund.eastmoney.com/js/fundcode_search.js)、[上交所](https://www.sse.com.cn/)与[深交所](https://fund.szse.cn/)直接查询，缺失时按代码和年份从 [ETF Radar](https://github.com/H-Jett/etf-radar) 补份额和收盘价 |
+| 基金简称、上市份额 | [天天基金代码表](https://fund.eastmoney.com/js/fundcode_search.js)、[上交所](https://www.sse.com.cn/)与[深交所](https://fund.szse.cn/)直接查询，缺失时按代码和年份从 [ETF Radar](https://github.com/H-Jett/etf-radar) 补份额和收盘价。深市可用腾讯行情次日盘前流通份额补前一交易日，三项份额字段一致且日期属于交易日历时才采用，截至百份。不覆盖已确认的历史值 |
 | 指数、开收盘价、成交额、尾盘占比 | [东方财富](https://quote.eastmoney.com/)未复权行情，备用为[新浪财经](https://finance.sina.com.cn/)日线与[腾讯证券](https://gu.qq.com/)分时累计成交金额。备用分时按 48 个五分钟时点差分，只计到 15:00，缺时点时留空 |
 | 净值、折算、分红 | [天天基金净值](https://fundf10.eastmoney.com/jjjz_510310.html)及[分红拆分表](https://fundf10.eastmoney.com/fhsp_510310.html)，按净值记录确认完整比例 |
 | 沪深京两融 | [东方财富融资融券汇总](https://data.eastmoney.com/rzrq/)，按市场和交易日校验并保存元单位原值 |

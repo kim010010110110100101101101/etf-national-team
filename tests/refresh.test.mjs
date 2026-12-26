@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import fs from 'node:fs';
-import { sessionTargets, refreshDaily, fundNames } from '../scripts/daily-source.mjs';
+import { sessionTargets, refreshDaily, fundNames, previousCloseShares } from '../scripts/daily-source.mjs';
 import { assess } from '../scripts/health.mjs';
 import { conversion } from '../scripts/market-source.mjs';
 import { intraday, quoteReader } from '../scripts/quotes.mjs';
@@ -84,4 +84,20 @@ test('minute fallback excludes post-market trades and rejects broken cumulative 
     return JSON.stringify({data:{sh510300:{data:[day]}}});
   }});
   assert.deepEqual((await reader({code:'510300',exchange:'sh'})).rows,[[days[2],2,3,4800]]);
+});
+
+test('SZ pre-open float strictly fills the prior session and requires consistent quote fields',()=>{
+  const fields=Array(80).fill('');
+  fields[0]='v_sz159919="1';
+  fields[2]='159919';
+  fields[30]='20261228103000';
+  fields[61]='ETF';
+  fields[72]=fields[73]=fields[76]='21285216676';
+  const read=()=>previousCloseShares(fields.join('~'),['159919'],target('2026-12-28T12:35').quoteSessions);
+  assert.deepEqual(read().get('159919'),{date:days[2],shares:21285216600});
+  fields[30]='20261227103000';
+  assert.equal(read().size,0);
+  fields[30]='20261228103000';
+  fields[76]='333';
+  assert.equal(read().size,0);
 });

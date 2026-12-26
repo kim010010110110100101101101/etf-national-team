@@ -25,10 +25,11 @@ export function assess({daily, research, margin, reports, target, issues = [], c
   if (!target.expected) alerts.push('交易日历不可用，无法确定最新交易日');
   if (target.expected && end < target.expected) alerts.push('宽基数据滞后，应更新至 '+target.expected);
   const due = target.expected || end;
+  const archived = issues.some(s=>s.startsWith(due+' 沿用已核实归档'));
   const unconfirmed = issues.some(s=>s.startsWith(due+' 份额或收盘价缺失') || s.startsWith('缺少与上次'));
   if (unconfirmed) alerts.push('未能重新核实全部宽基份额与收盘价');
   if (issues.includes('沪深京两融')) alerts.push('本次两融请求失败，沿用上次归档');
-  rows.push({label:'上市份额与收盘价',asOf:end,state:end < due ? '滞后' : unconfirmed ? '待核实' : '齐备',detail:codes.length+' 只宽基'});
+  rows.push({label:'上市份额与收盘价',asOf:end,state:end < due ? '滞后' : unconfirmed ? '待核实' : archived ? '归档' : '齐备',detail:codes.length+' 只宽基'});
   check('单位净值',codes,(c,i)=>research.funds[c].nav[i]>0,due);
   check('成交额',codes,(c,i)=>research.funds[c].amount[i]>0,due);
   check('对照指数',Object.keys(research.indices),(c,i)=>research.indices[c][i]>0,due);
