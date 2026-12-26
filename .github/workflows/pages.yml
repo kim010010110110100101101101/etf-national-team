@@ -5,8 +5,8 @@ on:
     branches: [main]
   workflow_dispatch:
   schedule:
-    # 每天一次：09:13 UTC = 北京时间 17:13
-    - cron: '13 9 * * *'
+    # 北京时间 22:13，每天一次，等待当日基金净值公布。
+    - cron: '13 14 * * *'
 
 permissions:
   contents: write
@@ -34,18 +34,18 @@ jobs:
         if: github.event_name != 'push'
         run: npm run refresh
 
-      - name: Test data invariants
-        run: npm test
-
       - name: Build static data
         run: npm run build
+
+      - name: Test data invariants
+        run: npm test
 
       - name: Commit changed source data
         if: github.event_name != 'push'
         run: |
           # meta.json carries upstream timestamps; only a real daily/report change should commit.
-          if git diff --quiet -- data/source/daily.json data/source/reports.json; then
-            echo 'No new daily or report data; skip commit.'
+          if git diff --quiet -- data/source/daily.json data/source/reports.json data/source/market.json; then
+            echo 'No new daily, market or report data; skip commit.'
           else
             git config user.name 'github-actions[bot]'
             git config user.email '41898282+github-actions[bot]@users.noreply.github.com'

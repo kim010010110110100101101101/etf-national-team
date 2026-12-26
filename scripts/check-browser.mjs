@@ -5,7 +5,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const CHROME = process.env.CHROME || (process.platform === 'win32'
+  ? path.join(process.env.LOCALAPPDATA, 'Google/Chrome/Application/chrome.exe')
+  : process.platform === 'darwin' ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' : 'google-chrome');
 const URL = process.env.URL || 'http://127.0.0.1:4173/';
 const PORT = 9223;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -84,15 +86,29 @@ try {
     constraintRows: document.querySelectorAll('#constraintBody tr').length,
     canvas: { w: document.getElementById('trendChart').width, h: document.getElementById('trendChart').height }
   })`);
+  const exp = await evaluate(`(() => {
+    const {windows,meta,calibrations,periods} = window.__APP_STATE__.data;
+    return {windows, share: meta.listedShare.toLocaleString('en-US', {minimumFractionDigits:2}),
+      cal: calibrations.length, pending: periods.quarter.filter(p=>!p.cal).length};
+  })()`);
+  const w = exp.windows;
+  assert(await evaluate("document.querySelectorAll('#tradeRows tr').length") === 22, '22 funds on the monitor');
+  await click('#scopeTabs [data-scope=chips]');
+  assert(await evaluate("document.querySelectorAll('#tradeRows tr').length") === 7, '7 chip funds');
+  await click('#spanTabs [data-span="60"]');
+  assert(await evaluate("document.querySelectorAll('#flowDays tr').length") === 60, '60 flow days');
+  await click('#flowDays tr:nth-child(2) button');
+  assert(await evaluate("document.getElementById('tradeTitle').innerText.includes(window.__APP_STATE__.data.monitor.chips.days.at(-2).date)"), 'day switching updates trades');
+  await click('#scopeTabs [data-scope=broad]');
   console.log(base);
   assert(base.ready === 'true', 'app ready');
   assert(base.freq === 'month' && base.metric === 's' && base.chartType === 'line', 'initial state month/share/line');
-  assert(base.periodRows === 36 && base.windowLabel.includes('最近3年') && base.windowLabel.includes('36 个月'), 'monthly window has 36 months');
+  assert(base.periodRows === w.month.count && base.windowLabel.includes('最近3年'), 'monthly window has matching periods');
   assert(base.etfRows === 22, '22 ETF rows');
-  assert(base.calRows === 12, '12 calibration rows');
+  assert(base.calRows === exp.cal, 'calibration rows');
   assert(base.snapshotCards === 4, '4 disclosed H0 snapshots');
   assert(base.constraintRows === 3, '3 constraint rows');
-  assert(base.chartValue === '4,452.98' && base.chartValueUnit === '亿份', 'chart latest value 4,452.98 亿份');
+  assert(base.chartValue === exp.share && base.chartValueUnit === '亿份', 'chart latest shares');
   assert(base.canvas.w > 500 && base.canvas.h > 200, 'canvas rendered at visible size');
 
   const hover = await evaluate(`(() => {
@@ -107,7 +123,7 @@ try {
   })()`);
   console.log(hover);
   const hoverShot = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
-  fs.writeFileSync('/tmp/etf_hover_shot.png', Buffer.from(hoverShot.data, 'base64'));
+  fs.writeFileSync(path.join(os.tmpdir(), 'etf_hover_shot.png'), Buffer.from(hoverShot.data, 'base64'));
   assert(hover.index != null && hover.label && hover.painted > 100 && hover.tip === 'block', 'hover shows vertical guide and date badge');
   assert(hover.tipText.includes(hover.label), 'hover date badge matches tooltip date');
   assert(hover.tipText.includes('上市份额') && !hover.tipText.includes('H0基准市值'), 'share tooltip shows only the selected share metric');
@@ -137,19 +153,19 @@ try {
   await click('#freqTabs button[data-freq="week"]');
   const week = await evaluate(`({freq: window.__APP_STATE__.freq, rows: document.querySelectorAll('#periodBody tr').length, window: document.getElementById('windowLabel').textContent, title: document.getElementById('chartTitle').textContent})`);
   console.log(week);
-  assert(week.freq === 'week' && week.rows === 52 && /最近1年/.test(week.window), 'week switch -> 52 rows');
+  assert(week.freq === 'week' && week.rows === w.week.count && /最近1年/.test(week.window), 'week switch -> weekly rows');
   await click('#freqTabs button[data-freq="month"]');
-  assert(await evaluate("document.querySelectorAll('#periodBody tr').length") === 36, 'month switch -> 36 rows');
+  assert(await evaluate("document.querySelectorAll('#periodBody tr').length") === w.month.count, 'month switch -> monthly rows');
   await click('#freqTabs button[data-freq="quarter"]');
-  const quarter = await evaluate(`({freq: window.__APP_STATE__.freq, rows: document.querySelectorAll('#periodBody tr').length, q1: document.querySelector('#periodBody tr[data-date="2024-03-29"] td:nth-child(1)').innerText, cal: document.querySelectorAll('#periodBody .tag-ok').length, pending: document.querySelectorAll('#periodBody .tag-pending').length})`);
+  const quarter = await evaluate(`({freq: window.__APP_STATE__.freq, rows: document.querySelectorAll('#periodBody tr').length, cal: document.querySelectorAll('#periodBody .tag-ok').length, pending: document.querySelectorAll('#periodBody .tag-pending').length})`);
   console.log(quarter);
-  assert(quarter.freq === 'quarter' && quarter.rows === 12, 'quarter switch -> 12 rows');
-  assert(quarter.cal === 11 && quarter.pending === 1, '11 calibrated quarters + 1 pending');
+  assert(quarter.freq === 'quarter' && quarter.rows === w.quarter.count, 'quarter switch -> quarterly rows');
+  assert(quarter.cal + quarter.pending === w.quarter.count && quarter.pending === exp.pending, 'calibrated and pending quarters');
   await evaluate("(() => { const s=document.getElementById('metricSelect'); s.value='s'; s.dispatchEvent(new Event('change',{bubbles:true})); return true; })()");
   await sleep(120);
   const sValue = await evaluate("document.getElementById('chartTitle').textContent + '|' + document.getElementById('chartValue').textContent + '|' + document.getElementById('chartValueUnit').textContent");
   console.log(sValue);
-  assert(sValue.startsWith('上市份额') && sValue.includes('4,452.98') && sValue.endsWith('亿份'), 'metric switch -> listed share (Q4 partial)');
+  assert(sValue.startsWith('上市份额') && sValue.includes(exp.share) && sValue.endsWith('亿份'), 'metric switch -> listed share');
 
   await evaluate("(() => { const s=document.getElementById('metricSelect'); s.value='v'; s.dispatchEvent(new Event('change',{bubbles:true})); return true; })()");
   const vHover = await evaluate(`(() => {
@@ -169,7 +185,7 @@ try {
   const dialog = await evaluate(`({open: document.getElementById('etfDialog').open, title: document.getElementById('dlgTitle').textContent, stats: document.querySelectorAll('#dialogStats .mini-stat').length, rows: document.querySelectorAll('#dlgTableBody tr').length, freq: window.__APP_STATE__.dlg.freq, dlgValue: document.getElementById('dlgValue').textContent})`);
   console.log(dialog);
   assert(dialog.open && dialog.title === '沪深300ETF华泰柏瑞', 'ETF dialog opened');
-  assert(dialog.stats === 5 && dialog.rows === 12, 'dialog stats and quarterly rows');
+  assert(dialog.stats === 5 && dialog.rows === w.quarter.count, 'dialog stats and quarterly rows');
   const dialogHover = await evaluate(`(() => {
     const c = document.getElementById('dlgChart');
     const r = c.getBoundingClientRect();
@@ -189,7 +205,7 @@ try {
   console.log(dlgType);
   assert(dlgType.type === 'bar' && dlgType.pressedBar === 'true' && dlgType.pressedLine === 'false', 'dialog inherits shared bar chart type');
   await click('#dlgFreqTabs button[data-freq="month"]');
-  assert(await evaluate("document.querySelectorAll('#dlgTableBody tr').length") === 36, 'dialog month switch -> 36 rows');
+  assert(await evaluate("document.querySelectorAll('#dlgTableBody tr').length") === w.month.count, 'dialog month switch -> monthly rows');
   const dlgBarHash = await canvasHash('#dlgChart');
   await click('#dlgChartTypeTabs button[data-chart="line"]');
   await sleep(150);
@@ -200,7 +216,7 @@ try {
   const dlgLineHash = await canvasHash('#dlgChart');
   assert(dlgBarHash !== dlgLineHash, 'dialog chart type switch re-renders the canvas');
   const shot = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
-  fs.writeFileSync('/tmp/etf_dialog_shot.png', Buffer.from(shot.data, 'base64'));
+  fs.writeFileSync(path.join(os.tmpdir(), 'etf_dialog_shot.png'), Buffer.from(shot.data, 'base64'));
   await click('#dlgClose');
   assert(await evaluate("!document.getElementById('etfDialog').open && !window.__APP_STATE__.dlg"), 'dialog closed and state cleared');
   const reloadUrl = new globalThis.URL(URL);
@@ -212,7 +228,7 @@ try {
   await waitFor("window.__APP_STATE__ && window.__APP_STATE__.chartType === 'bar' && document.getElementById('chartTitle').textContent.startsWith('上市份额')");
   const reloaded = await evaluate(`({type: window.__APP_STATE__.chartType, metric: window.__APP_STATE__.metric, barPressed: document.querySelector('#chartTypeTabs [data-chart=bar]').getAttribute('aria-pressed'), rows: document.querySelectorAll('#periodBody tr').length})`);
   console.log(reloaded);
-  assert(reloaded.type === 'bar' && reloaded.metric === 's' && reloaded.barPressed === 'true' && reloaded.rows === 60, 'URL query restores chart type and metric');
+  assert(reloaded.type === 'bar' && reloaded.metric === 's' && reloaded.barPressed === 'true' && reloaded.rows === w.day.count, 'URL query restores chart type and metric');
   assert(runtimeErrors.length === 0, 'no runtime exceptions: ' + runtimeErrors.slice(0,3).join(' || '));
   ok = true;
 } catch (err) {

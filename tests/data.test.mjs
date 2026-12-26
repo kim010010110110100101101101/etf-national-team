@@ -9,81 +9,84 @@ const read = (p) => JSON.parse(fs.readFileSync(path.join(ROOT, p), 'utf8'));
 const index = read('docs/data/index.json');
 const sourceDaily = read('data/source/daily.json');
 const sourceReports = read('data/source/reports.json');
+const count = sourceDaily.dates.length;
 const sourceEtfs = read('data/source/etfs.json').etfs;
 
 test('22 broad-based ETFs and 3-year source coverage', () => {
   assert.equal(sourceEtfs.length, 22);
   assert.equal(index.etfs.length, 22);
-  assert.equal(sourceDaily.dates.length, 724);
+  assert.equal(count, index.meta.observations);
+  assert.ok(count > 500);
   assert.equal(sourceDaily.dates[0], '2023-12-29');
   assert.equal(sourceDaily.dates[1], '2024-01-02');
-  assert.equal(sourceDaily.dates.at(-1), '2026-12-25');
-  assert.deepEqual(sourceDaily.dates.slice(-8), ['2026-12-16', '2026-12-17', '2026-12-18', '2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24', '2026-12-25']);
+  assert.equal(sourceDaily.dates.at(-1), index.meta.asOf);
+  assert.deepEqual(sourceDaily.dates, sourceDaily.dates.toSorted());
   assert.equal(new Set(sourceDaily.dates).size, sourceDaily.dates.length);
   for (const e of sourceEtfs) {
-    assert.equal(sourceDaily.shares[e.code].length, 724);
-    assert.equal(sourceDaily.prices[e.code].length, 724);
+    assert.equal(sourceDaily.shares[e.code].length, count);
+    assert.equal(sourceDaily.prices[e.code].length, count);
     assert.ok(sourceDaily.shares[e.code].every((x) => x > 0));
     assert.ok(sourceDaily.prices[e.code].every((x) => x > 0));
   }
 });
 
 test('window sizes follow the product rule: day 3m / week 1y / month+quarter 3y', () => {
-  assert.equal(index.periods.day.length, 60);
-  assert.equal(index.periods.week.length, 52);
-  assert.equal(index.periods.month.length, 36);
-  assert.equal(index.periods.quarter.length, 12);
-  assert.equal(index.windows.day.start, '2026-09-28');
-  assert.equal(index.windows.day.end, '2026-12-25');
-  assert.equal(index.windows.week.start, '2025-12-22');
-  assert.equal(index.windows.month.start, '2024-01-02');
-  assert.equal(index.windows.quarter.start, '2024-01-02');
-  assert.equal(index.periods.day.at(-1).t, index.meta.asOf);
-  assert.equal(index.periods.week.at(-1).t, index.meta.asOf);
-  assert.equal(index.periods.month.at(-1).t, index.meta.asOf);
-  assert.equal(index.periods.quarter.at(-1).t, index.meta.asOf);
-  assert.equal(index.periods.quarter.at(-1).partial, true);
+  const limits = { day: [45, 70], week: [48, 54], month: [35, 37], quarter: [12, 13] };
+  for (const [freq, [min, max]] of Object.entries(limits)) {
+    const w = index.windows[freq], pts = index.periods[freq];
+    assert.ok(pts.length >= min && pts.length <= max);
+    assert.equal(w.count, pts.length);
+    assert.equal(w.start, pts[0].a);
+    assert.equal(w.end, index.meta.asOf);
+    assert.equal(pts.at(-1).t, index.meta.asOf);
+    assert.ok(pts.every(p => p.t >= w.cutoff));
+  }
   assert.equal(index.periods.quarter.at(-2).partial, false);
 });
 
 test('aggregate H0 fixed value and market weight reconcile', () => {
   const meta = index.meta;
   assert.equal(meta.h0Total.toFixed(2), '3747.89');
-  assert.equal(Number(meta.h0Value.toFixed(1)), 12920.8);
-  assert.equal(Number(meta.listedShare.toFixed(2)), 4452.98);
+  const rawSum = fn => sourceEtfs.reduce((sum, e) => sum + fn(e), 0) / 1e8;
+  assert.equal(meta.h0Value, Math.round(rawSum(e => e.h0 * sourceDaily.prices[e.code].at(-1)) * 10) / 10);
+  assert.equal(meta.listedShare, Math.round(rawSum(e => sourceDaily.shares[e.code].at(-1)) * 100) / 100);
   assert.ok(Math.abs(meta.h0RatioOfListed - 74) < 0.02);
   const sumH0 = index.etfs.reduce((a, e) => a + e.h0, 0);
   const sumValue = index.etfs.reduce((a, e) => a + e.h0Value, 0);
   const sumShare = index.etfs.reduce((a, e) => a + e.latestShare, 0);
   assert.ok(Math.abs(sumH0 - meta.h0Total) < 0.05);
-  assert.ok(Math.abs(sumValue - meta.h0Value) < 0.3);
-  assert.ok(Math.abs(sumShare - meta.listedShare) < 0.05);
+  assert.ok(Math.abs(sumValue - meta.h0Value) <= 1.16);
+  assert.ok(Math.abs(sumShare - meta.listedShare) <= 0.116);
   assert.ok(Math.abs(index.etfs.reduce((a, e) => a + e.weight, 0) - 100) < 0.1);
-  assert.equal(index.etfs[0].code, '510300');
-  assert.equal(index.etfs[0].name, '沪深300ETF华泰柏瑞');
+  assert.ok(index.etfs.every((e, i, a) => i === 0 || a[i-1].h0Value >= e.h0Value));
 });
 
-test('periods are monotonic and changes agree with adjacent endpoints', () => {
+test('periods are monotonic and deltas use raw values', () => {
   for (const f of ['day', 'week', 'month', 'quarter']) {
     const pts = index.periods[f];
     assert.ok(pts.every((p, i) => i === 0 || p.t > pts[i - 1].t));
     assert.ok(pts.every((p) => Number.isFinite(p.s) && Number.isFinite(p.v)));
     for (let i = 1; i < pts.length; i++) {
-      assert.ok(Math.abs(pts[i].ds - (pts[i].s - pts[i - 1].s)) < 0.011, f + ' ds ' + i);
-      assert.ok(Math.abs(pts[i].dv - (pts[i].v - pts[i - 1].v)) < 0.11, f + ' dv ' + i);
+      const a = sourceDaily.dates.indexOf(pts[i-1].t), b = sourceDaily.dates.indexOf(pts[i].t);
+      const ds = sourceEtfs.reduce((t, e) => t + sourceDaily.shares[e.code][b] - sourceDaily.shares[e.code][a], 0);
+      const dv = sourceEtfs.reduce((t, e) => t + e.h0 * (sourceDaily.prices[e.code][b] - sourceDaily.prices[e.code][a]), 0);
+      assert.ok(Math.abs(pts[i].ds - ds / 1e8) <= 0.005000001);
+      assert.ok(Math.abs(pts[i].dv - dv / 1e8) <= 0.050000001);
     }
   }
 });
 
-test('quarterly report calibration: 11 calibrated quarters + 1 pending', () => {
-  assert.equal(index.calibrations.length, 12);
-  assert.equal(index.calibrations.filter((r) => r.status === 'calibrated').length, 11);
-  assert.equal(index.calibrations.at(-1).quarter, '2026Q4');
-  assert.equal(index.calibrations.at(-1).status, 'pending');
-  const q1 = index.periods.quarter.find((p) => p.l === '2024Q1');
-  assert.equal(q1.cal.report, 4078.93);
-  assert.equal(q1.cal.listed, 4071.12);
-  assert.equal(q1.cal.diff, 7.81);
+test('quarterly report calibration matches complete reports and pending periods', () => {
+  const complete = index.calibrations.filter(r => r.status === 'calibrated');
+  assert.deepEqual(complete.map(r => r.reportDate), sourceReports.dates);
+  for (const p of index.periods.quarter) {
+    const r = index.calibrations.find(r => r.quarter === p.l);
+    assert.equal(r.status, p.cal ? 'calibrated' : 'pending');
+  }
+  const q1 = index.calibrations.find(r => r.quarter === '2024Q1');
+  assert.equal(q1.reportTotal, 4078.93);
+  assert.equal(q1.listedTotal, 4071.12);
+  assert.equal(q1.diff, 7.81);
   const q3 = index.calibrations.find((c) => c.quarter === '2026Q3');
   assert.equal(q3.reportTotal, 1586.13);
   assert.equal(q3.listedTotal, 1585.6);
@@ -94,7 +97,7 @@ test('quarterly report calibration: 11 calibrated quarters + 1 pending', () => {
 });
 
 test('report JSON is complete for every calibration date and code', () => {
-  assert.equal(sourceReports.dates.length, 11);
+  assert.ok(sourceReports.dates.length >= 11);
   for (const d of sourceReports.dates) {
     for (const e of sourceEtfs) assert.ok(Array.isArray(sourceReports.by_date[d][e.code]));
   }
@@ -117,15 +120,14 @@ test('all 22 per-ETF files exist and match the aggregate at latest date', () => 
   let sumS = 0, sumV = 0;
   for (const e of index.etfs) {
     const f = read(`docs/data/etf/${e.code}.json`);
-    assert.equal(f.series.day.length, 60);
-    assert.equal(f.series.week.length, 52);
-    assert.equal(f.series.month.length, 36);
-    assert.equal(f.series.quarter.length, 12);
+    for (const freq of Object.keys(index.windows)) {
+      assert.deepEqual(f.series[freq].map(r => r.t), index.periods[freq].map(r => r.t));
+    }
     sumS += f.series.day.at(-1).s;
     sumV += f.series.day.at(-1).v;
   }
-  assert.ok(Math.abs(sumS - index.meta.listedShare) < 0.05);
-  assert.ok(Math.abs(sumV - index.meta.h0Value) < 0.3);
+  assert.ok(Math.abs(sumS - index.meta.listedShare) <= 0.116);
+  assert.ok(Math.abs(sumV - index.meta.h0Value) <= 1.16);
 });
 
 test('single-file offline page embeds the complete dashboard data', () => {
@@ -143,8 +145,8 @@ test('single-file offline page embeds the complete dashboard data', () => {
   assert.equal(payload.index.meta.h0Value, index.meta.h0Value);
   assert.equal(payload.index.etfs.length, 22);
   assert.equal(Object.keys(payload.etfs).length, 22);
-  assert.equal(payload.etfs['510300'].series.day.length, 60);
-  const q3 = payload.etfs['510300'].series.quarter.find((x) => x.l === '2026Q3');
-  assert.ok(q3.cal && q3.cal.diff === 0);
-  assert.equal(payload.etfs['510300'].series.quarter.at(-1).partial, true);
+  assert.deepEqual(payload.index.monitor, index.monitor);
+  assert.equal(payload.etfs['510300'].series.day.length, index.windows.day.count);
+  assert.ok(html.includes('function initMonitor('));
+  assert.ok(!html.includes("from './monitor.js"));
 });

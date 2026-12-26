@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { buildMonitor } from './monitor.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = path.join(ROOT, 'data/source');
@@ -16,6 +17,7 @@ const sum = (a) => a.reduce((x, y) => x + y, 0);
 const meta = read('meta.json');
 const etfSrc = read('etfs.json');
 const daily = read('daily.json');
+const market = read('market.json');
 const reports = read('reports.json');
 const snapSrc = read('h0_snapshots.json');
 const constraintsSrc = read('constraints.json');
@@ -44,7 +46,9 @@ for (const e of etfs) for (let i = 0; i < nd; i++) {
 function upperBound(arr, v) { let lo = 0, hi = arr.length; while (lo < hi) { const m = (lo + hi) >> 1; if (arr[m] <= v) lo = m + 1; else hi = m; } return lo; }
 function addMonths(dateStr, n) {
   const [y, m, d] = dateStr.split('-').map(Number);
-  const dt = new Date(Date.UTC(y, m - 1 + n, d));
+  const dt = new Date(Date.UTC(y, m - 1 + n, 1));
+  const lastDay = new Date(Date.UTC(y, m + n, 0)).getUTCDate();
+  dt.setUTCDate(Math.min(d, lastDay));
   return dt.toISOString().slice(0, 10);
 }
 function endOfWeek(dateStr) {
@@ -146,7 +150,15 @@ function buildSeries(getS, getV, code = null) {
     });
     for (let i = 0; i < arr.length; i++) {
       if (i === 0) { arr[i].ds = null; arr[i].dv = null; arr[i].dp = null; }
-      else { arr[i].ds = r2(arr[i].s - arr[i - 1].s); arr[i].dv = r1(arr[i].v - arr[i - 1].v); arr[i].dp = arr[i - 1].v ? r2((arr[i].v - arr[i - 1].v) / arr[i - 1].v * 100) : null; }
+      else {
+        const a = groups[i - 1].i1, b = groups[i].i1;
+        const dv = getV(b) - getV(a);
+        // Round share deltas in integer units first, including half-cent values.
+        const ds = Math.round(getS(b) * 1e8) - Math.round(getS(a) * 1e8);
+        arr[i].ds = Math.sign(ds) * Math.round(Math.abs(ds) / 1e6) / 100;
+        arr[i].dv = r1(dv);
+        arr[i].dp = getV(a) ? r2(dv / getV(a) * 100) : null;
+      }
     }
     out[f] = arr;
   }
@@ -170,10 +182,9 @@ for (const f of ['day', 'week', 'month', 'quarter']) {
   };
   periods[f] = arr;
 }
-// pending quarter: last quarter in window without a report cal
-const lastQ = periods.quarter[periods.quarter.length - 1];
-if (lastQ && !lastQ.cal) {
-  calibrationRows.push({ quarter: lastQ.l, reportDate: quarterEndKey(lastQ.l), matchDate: lastQ.t, reportTotal: null, listedTotal: lastQ.s, diff: null, diffPct: null, status: 'pending', fundDiffs: {} });
+// A new quarter can start before the previous report is available.
+for (const q of periods.quarter.filter(p => !p.cal)) {
+  calibrationRows.push({ quarter: q.l, reportDate: quarterEndKey(q.l), matchDate: q.t, reportTotal: null, listedTotal: q.s, diff: null, diffPct: null, status: 'pending', fundDiffs: {} });
 }
 calibrationRows.sort((a, b) => a.reportDate.localeCompare(b.reportDate));
 
@@ -217,6 +228,7 @@ const out = {
     latestReport: lastReport, observations: nd, sourceNote: '22只宽基ETF；H0为2025年报汇金系合计（含专户）；日度为交易所/上市份额，季报为基金总份额（含场外）。'
   },
   windows, etfs: etfList, periods, calibrations: calibrationRows, snapshots,
+  monitor: buildMonitor(daily, etfs, market),
   constraints: { asOf: constraintsSrc.as_of, sampleSize: constraintsSrc.sample_size, h0_14: constraintsSrc.h0_14, quarters: qrows, disclosures: drow, sampleCodes: constraintsSrc.sample_codes },
 };
 

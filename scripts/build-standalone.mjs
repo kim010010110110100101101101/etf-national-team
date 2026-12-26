@@ -11,7 +11,10 @@ const OUT = path.resolve(process.argv[2] || path.join(ROOT, '国家队宽基ETF_
 
 const html = fs.readFileSync(path.join(DOCS, 'index.html'), 'utf8');
 const css = fs.readFileSync(path.join(DOCS, 'assets/style.css'), 'utf8');
-const app = fs.readFileSync(path.join(DOCS, 'assets/app.js'), 'utf8');
+const monitor = fs.readFileSync(path.join(DOCS, 'assets/monitor.js'), 'utf8');
+const entry = fs.readFileSync(path.join(DOCS, 'assets/app.js'), 'utf8');
+const app = entry.replace(/^import .* from '\.\/monitor\.js[^']*';/m, () => monitor.replace(/^export /gm, ''));
+if (app === entry) throw new Error('Monitor import not found');
 const index = JSON.parse(fs.readFileSync(path.join(DOCS, 'data/index.json'), 'utf8'));
 const etfs = {};
 for (const e of index.etfs) {

@@ -1,3 +1,5 @@
+import { initMonitor } from './monitor.js?v=20261226-3';
+
 const FREQ = ['day', 'week', 'month', 'quarter'];
 const FNAME = { day: '日', week: '周', month: '月', quarter: '季' };
 const FUNIT = { day: '个交易日', week: '周', month: '个月', quarter: '个季度' };
@@ -74,6 +76,7 @@ async function main() {
   renderCalibration();
   renderSnapshots();
   renderConstraints();
+  initMonitor(state.data.monitor, { $, $$, fnum, signed, deltaClass });
   document.documentElement.dataset.ready = 'true';
   window.__APP_READY__ = true;
   window.__APP_STATE__ = state;
@@ -207,7 +210,7 @@ function renderOverview() {
   $('chartTitle').textContent = metric === 'v' ? 'H0固定基准市值 · 22只宽基合计' : '上市份额 · 22只宽基合计';
   $('chartSub').textContent = metric === 'v'
     ? 'H0 来自 2025 年报，固定不变；H0 × 每日收盘价。仅随价格变动，不是实际持仓。'
-    : '交易所每日披露的上市份额（不含场外）；季末的基金总份额见「季报校准」。';
+    : '交易所每日披露的全部持有人上市份额（不含场外）。季末基金总份额见「季报校准」。';
   const value = last[metric];
   const delta = metric === 'v' ? last.dv : last.ds;
   const prev = value - (delta || 0);
@@ -325,7 +328,7 @@ function fillDialogHead() {
     ['H0 基准市值', fnum(e.h0Value, 1), '亿元'],
     ['最新收盘价', fnum(e.latestPrice, 3), '元'],
     ['最新上市份额', fnum(e.latestShare, 2), '亿份'],
-    ['H0 / 最新上市份额', fnum(e.h0ToLatestPct, 1), '%'],
+    ['2025 年末披露占比', fnum(e.h0Ratio, 2), '%'],
   ];
   $('dialogStats').innerHTML = stats.map(([label, value, unit]) =>
     `<div class="mini-stat"><small>${label}</small><b>${value}<span>${unit}</span></b></div>`).join('');

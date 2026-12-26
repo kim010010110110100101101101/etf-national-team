@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="国家队宽基ETF 汇金系持仓基准观察：22只宽基ETF的H0固定基准、日/周/月/季分期、季报校准与20%上限约束。">
+  <meta name="description" content="跟踪22只宽基和7只半导体ETF的份额、净申赎估算、指数、折溢价及成交额，独立展示汇金历史披露和持仓假设。">
   <meta name="color-scheme" content="light">
   <title>国家队宽基ETF · 汇金系持仓基准观察</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230b2540'/%3E%3Cpath d='M13 43 26 27l9 10 16-20' fill='none' stroke='%236ed6d1' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='51' cy='17' r='4' fill='%23f5a43d'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="./assets/style.css?v=20261226-2">
+  <link rel="stylesheet" href="./assets/style.css?v=20261226-3">
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主内容</a>
@@ -18,9 +18,10 @@
         <span class="brand-text"><strong>国家队宽基ETF</strong><small>汇金系持仓基准</small></span>
       </a>
       <nav class="top-nav" aria-label="页面导航">
-        <a href="#trend">走势</a>
-        <a href="#periods">分期</a>
-        <a href="#etfs">ETF</a>
+        <a href="#monitor">每日监测</a>
+        <a href="#trade">交易明细</a>
+        <a href="#trend">历史走势</a>
+        <a href="#snapshots">汇金披露</a>
         <a href="#calibration">季报校准</a>
         <a href="#method">口径</a>
       </nav>
@@ -29,27 +30,82 @@
   </header>
 
   <main id="main" class="wrap">
-    <section class="hero">
-      <div class="hero-copy">
-        <p class="eyebrow">NATIONAL TEAM · BROAD-BASED ETF TRACKER</p>
-        <h1>国家队宽基ETF<br><span>持仓基准观察</span></h1>
-        <p class="lede">以 2025 年报披露的汇金系 H0 为起点，把 22 只宽基 ETF 的每日上市份额、收盘价与季报期末份额放进一条可复核的时间线。</p>
-        <div class="hero-chips">
-          <span>22 只宽基ETF</span>
-          <span id="rangeChip">—</span>
-          <span>纯静态 JSON · GitHub Pages</span>
+    <section class="monitor-intro">
+      <h1>ETF 资金与持仓观察</h1>
+      <p>每日监测覆盖全部持有人，无法识别汇金买卖。<a href="#snapshots">查看汇金历史披露与持仓假设 →</a></p>
+    </section>
+
+    <section class="panel" id="monitor" aria-label="每日资金监测">
+      <div class="monitor-tools">
+        <div class="seg" id="scopeTabs" role="group" aria-label="监测样本">
+          <button type="button" data-scope="broad" aria-pressed="true">宽基 · 22 只</button>
+          <button type="button" data-scope="chips" aria-pressed="false">半导体 · 7 只</button>
         </div>
+        <label class="metric-pick">交易日 <select id="monitorDay"></select></label>
       </div>
-      <div class="hero-side">
-        <div class="hero-quote">
-          <span class="quote-mark">“</span>
-          <p>公开数据能验证的是<strong>总份额、H0固定基准和季报约束</strong>，不是 2026 年以后汇金系的实际点位持仓。</p>
-          <span class="quote-attr">本页的读法</span>
+      <p id="monitorWarning" class="callout callout-amber" hidden></p>
+      <div class="monitor-stats" id="flowStats" aria-live="polite"></div>
+      <div class="monitor-grid">
+        <div class="compare">
+          <div class="monitor-tools">
+            <h2>份额与指数</h2>
+            <div class="seg seg-compact" id="spanTabs" role="group" aria-label="最近交易日">
+              <button data-span="5" aria-pressed="true">5 日</button>
+              <button data-span="20" aria-pressed="false">20 日</button>
+              <button data-span="60" aria-pressed="false">60 日</button>
+            </div>
+          </div>
+          <div class="compare-head">
+            <label class="metric-pick">对照 <select id="compareIndex"></select></label>
+            <div id="compareKey"></div>
+          </div>
+          <div id="comparePlot"></div>
+          <p class="footnote" id="compareNote"></p>
+        </div>
+        <div class="daily">
+          <h2>逐日净申赎估算 <small>亿元</small></h2>
+          <div class="table-wrap">
+            <table class="data-table" aria-label="逐日净申赎估算，可切换交易日">
+              <thead><tr><th>日期</th><th class="num">合计</th><th class="num">剔除前三</th><th class="num">增 / 平 / 减</th></tr></thead>
+              <tbody id="flowDays"></tbody>
+            </table>
+          </div>
+          <p id="flowTotal" class="footnote"></p>
         </div>
       </div>
     </section>
 
-    <div class="notice"><strong>先看结论</strong> 默认主图是 <b>上市份额</b>（交易所每日披露，不含场外）。可在「图表指标」切换到 H0固定基准市值：2025年末 H0 × 当日收盘价，只随价格变化，不代表实际持仓。季报公布后，季末总份额用「基金总份额」校准。</div>
+    <section class="panel" id="trade">
+      <div class="monitor-tools">
+        <h2 id="tradeTitle">交易明细</h2>
+        <label class="metric-pick">排序
+          <select id="tradeSort">
+            <option value="delta">份额增量从高到低</option>
+            <option value="flow">净申赎从高到低</option>
+            <option value="redemptions">净赎回优先</option>
+            <option value="ratio">放量倍数从高到低</option>
+            <option value="turnover">成交额从高到低</option>
+            <option value="premium">折价优先</option>
+          </select>
+        </label>
+      </div>
+      <p class="sub">按当日上市份额正增量选出前三只，剔除后重算其余基金的净申赎。净申赎按份额变化 × 当日单位净值估算，实物申赎也计入。</p>
+      <div class="table-wrap trade-wrap">
+        <table class="data-table" aria-labelledby="tradeTitle">
+          <thead><tr>
+            <th>基金</th><th class="num">份额增减 <small>亿份</small></th><th class="num">估算净申赎 <small>亿元</small></th>
+            <th class="num">涨跌幅</th><th class="num">收盘折溢价</th><th class="num">成交额 <small>亿元</small></th>
+            <th class="num">放量倍数</th><th class="num">收盘价 <small>元</small></th><th class="num">单位净值 <small>元</small></th>
+            <th class="num">上市份额 <small>亿份</small></th>
+          </tr></thead>
+          <tbody id="tradeRows"></tbody>
+        </table>
+      </div>
+      <p class="footnote">折溢价为收盘价相对当日单位净值的偏离。成交额达到此前 20 个交易日均值的 2 倍时标记放量。折价或放量均不能单独确认卖方身份。<a href="#method">计算口径</a></p>
+    </section>
+
+    <div class="section-break"><h2>宽基历史与固定基准</h2><span id="rangeChip"></span></div>
+    <p class="sub">以下仅统计原有 22 只宽基。H0 取 2025 年末汇金系披露份额，固定基准市值仅随价格变化，无法反映此后的实际持仓。</p>
 
     <section class="summary-grid" aria-label="核心指标">
       <article class="stat-card accent-blue">
@@ -151,7 +207,7 @@
       <div class="panel-head">
         <div class="panel-title">
           <div class="kicker">03 / ETF 明细</div>
-          <h2>22只宽基ETF · H0基准持仓</h2>
+          <h2>22只宽基ETF · 2025年末固定基准</h2>
           <p class="sub">按最新 H0 基准市值排序。点击任意一行，查看单只ETF的日/周/月/季序列。</p>
         </div>
         <label class="search-box"><span class="visually-hidden">搜索ETF</span><input id="etfSearch" type="search" placeholder="搜索代码 / 名称" autocomplete="off"></label>
@@ -206,14 +262,14 @@
           <tbody id="calibrationBody"></tbody>
         </table>
       </div>
-      <p class="footnote">校准不修改日度序列；季报总份额作为季末官方口径用于上限与披露检查。差异率 =（季报基金总份额 − 日度上市份额）/ 日度上市份额。2026Q4 尚未披露，表中为待披露。</p>
+      <p class="footnote">季报总份额用于季末上限与披露检查，日度序列保留交易所上市份额。差异率 =（季报基金总份额 − 日度上市份额）/ 日度上市份额。</p>
     </section>
 
     <section class="panel" id="snapshots">
       <div class="panel-head">
         <div class="panel-title">
-          <div class="kicker">05 / SNAPSHOTS</div>
-          <h2>已披露 H0 快照</h2>
+          <div class="kicker">05 / 具名披露</div>
+          <h2>汇金系历史持仓快照</h2>
           <p class="sub">半年报/年报中的实际披露值，而非固定基准推算。2024-06-30 起 22 只全部有记录。</p>
         </div>
       </div>
@@ -224,8 +280,8 @@
     <section class="panel" id="constraints">
       <div class="panel-head">
         <div class="panel-title">
-          <div class="kicker">06 / BOUNDS</div>
-          <h2>公开披露能给出的上界：20% 约束</h2>
+          <div class="kicker">06 / 情景推算 · 非实际持仓</div>
+          <h2>持仓假设与 20% 约束</h2>
           <p class="sub">NIFD 2026H1 的 14 只样本（含 510230 金融ETF）。上限不是点估计，只能用来排除不可能的全流量归属。</p>
         </div>
       </div>
@@ -264,6 +320,9 @@
         <div>
           <h3>计算口径</h3>
           <ol class="method-list">
+            <li><b>每日监测</b> 取最近 60 个交易日。22 只宽基和 7 只半导体分别统计，均包括所有持有人。对照指数只作市场参照。份额变动可能受折算、转托管等影响。</li>
+            <li><b>净申赎估算</b> 逐只计算相邻交易日上市份额之差 × 当日单位净值，再求和。按份额正增量降序剔除最多三只，同量按代码升序。缺少组成数据的合计显示待补。二级市场转手不直接改变份额，实物申赎不能视为等额现金买卖。</li>
+            <li><b>收盘折溢价</b> = 收盘价 / 单位净值 − 1，正为溢价，负为折价。放量倍数按成交额与此前 20 日平均成交额计算，任一日缺数时不作放量判断。</li>
             <li><b>H0</b> = 2025 年报「上市基金前十名持有人」中的汇金系账户（汇金投资、汇金资管及汇金资管专户）合计。22 只宽基 H0 = <span data-meta="h0Total">—</span> 亿份，约占 2025 年末上市总份额的 <span data-meta="h0Ratio">—</span>%。</li>
             <li><b>H0 固定基准市值</b> = Σ H0<sub>i</sub> × 当日收盘价<sub>i</sub>。这是「不交易、只随价格」的基准，<b>不是实际持仓</b>；用于展示整个窗口内的价格与规模参照。</li>
             <li><b>日度上市份额</b> = H-Jett/etf-radar 的交易所每日份额；H-Jett 深市份额滞后期用深交所 fund_jjgm 官方逐日接口补齐。区间：<span id="methodRange">—</span>。</li>
@@ -275,6 +334,7 @@
         <div>
           <h3>数据来源</h3>
           <ul class="source-list">
+            <li><a href="https://fundf10.eastmoney.com/jjjz_588080.html" target="_blank" rel="noreferrer">天天基金历史净值</a>提供单位净值，东方财富日线提供未复权收盘价、指数及成交额。半导体样本份额直接取自沪深交易所。</li>
             <li><a href="https://github.com/H-Jett/etf-radar" target="_blank" rel="noreferrer">H-Jett/etf-radar</a>：每日 ETF 份额/价格序列、2025 年报持有人 H0 快照。</li>
             <li><a href="https://fund.szse.cn/" target="_blank" rel="noreferrer">深交所基金规模</a>（fund_jjgm） / <a href="https://www.sse.com.cn/" target="_blank" rel="noreferrer">上交所 ETF 规模</a> / <a href="https://quote.eastmoney.com/" target="_blank" rel="noreferrer">东方财富日K</a>：补齐 H-Jett 滞后的深市份额及最新收盘价，重叠日已核对。</li>
             <li><a href="https://fundf10.eastmoney.com/gmbd_510300.html" target="_blank" rel="noreferrer">天天基金「规模变动」</a> 与各基金 2024Q1–2026Q3 定期报告：季报期末基金总份额。</li>
@@ -350,6 +410,6 @@ npm run build</code></pre>
 
   <div id="loadError" class="load-error" hidden></div>
   <noscript><div class="noscript">此页需要 JavaScript 读取静态 JSON 数据。</div></noscript>
-  <script type="module" src="./assets/app.js?v=20261226-2"></script>
+  <script type="module" src="./assets/app.js?v=20261226-3"></script>
 </body>
 </html>

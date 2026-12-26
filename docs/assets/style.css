@@ -59,25 +59,90 @@ button { color: inherit; }
 .as-of b { color: var(--ink); font-weight: 650; font-variant-numeric: tabular-nums; }
 .status-dot { width: 7px; height: 7px; border-radius: 50%; background: #1c9a80; display: inline-block; box-shadow: 0 0 0 3px rgba(28,154,128,.13); }
 
-.hero { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(300px, .7fr); gap: 44px; align-items: end; padding: 52px 0 30px; }
-.hero-copy .eyebrow { color: var(--blue); }
-.eyebrow { font-size: 11px; letter-spacing: .15em; text-transform: uppercase; font-weight: 750; margin: 0 0 15px; color: var(--blue); }
-.hero h1 { margin: 0; font-size: clamp(42px, 5.5vw, 72px); font-weight: 800; letter-spacing: -.055em; line-height: 1.05; }
-.hero h1 span { color: var(--blue); }
-.lede { margin: 20px 0 20px; font-size: 17px; color: #4a5e73; max-width: 720px; line-height: 1.8; }
-.hero-chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.hero-chips span { padding: 6px 11px; font-size: 11.5px; color: #425e7b; background: white; border: 1px solid #dbe6f2; border-radius: 999px; }
-.hero-side { padding-bottom: 7px; }
-.hero-quote { position: relative; background: #0e273f; color: #edf6fc; border-radius: 25px; padding: 25px 26px 22px 29px; box-shadow: 0 18px 40px rgba(10, 35, 56, .16); overflow: hidden; }
-.hero-quote::after { content: ''; position: absolute; right: -30px; bottom: -52px; width: 160px; height: 160px; border: 1px solid rgba(104, 214, 208, .22); border-radius: 50%; }
-.quote-mark { display: block; height: 30px; font-size: 61px; line-height: 1; color: #6bd5d0; font-family: Georgia, serif; }
-.hero-quote p { margin: 8px 0 15px; font-size: 14px; line-height: 1.85; color: #d4e2ef; }
-.hero-quote strong { color: #ffffff; }
-.quote-attr { font-size: 10px; color: #7da1be; letter-spacing: .08em; }
+.monitor-intro { padding: 28px 0 0; display: flex; align-items: baseline; gap: 12px 24px; flex-wrap: wrap; }
+.monitor-intro h1 { font-size: clamp(24px,3vw,32px); margin: 0; letter-spacing: -.04em; }
+.monitor-intro p, .section-break span { margin: 0; font-size: 13px; color: #50677e; }
+.monitor-intro a { white-space: nowrap; }
+.eyebrow { font-size: 11px; letter-spacing: .15em; font-weight: 750; margin: 0 0 15px; color: var(--blue); }
+#monitor { margin-top: 16px; padding-top: 20px; }
+.monitor-tools, .compare-head, .section-break { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.monitor-tools .metric-pick, .compare-head .metric-pick { margin-left: 0; font-size: 12px; }
+.monitor-tools select, .compare-head select { font-weight: 600; cursor: pointer; }
+.monitor-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 19px 0 24px; padding: 18px 0; border-radius: 14px; background: #f2f6fb; }
+.monitor-stats > div { padding: 0 20px; border-left: 1px solid #dce6f2; }
+.monitor-stats > div:first-child { border: 0; }
+.monitor-stats strong { display: inline-block; margin: 3px 0; font-size: clamp(24px, 2.35vw, 33px); font-variant-numeric: tabular-nums; letter-spacing: -.045em; }
+.monitor-stats small { margin-left: 5px; font-size: 12px; color: var(--muted); }
+.monitor-stats > div:first-child strong { color: #175fac; }
+.monitor-caption { font-size: 11.5px; color: #48617b; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.monitor-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(376px, 1fr); gap: 32px; }
+#monitor h2, #trade h2 { font-size: 19px; }
+#monitor h2 small { font-size: 12px; font-weight: 500; color: var(--muted); }
+.compare, .daily { min-width: 0; }
+.compare-head { margin: 12px 0 6px; }
+.compare-head .metric-pick select { font-size: 12px; padding: 6px 5px; }
+#compareKey { display: flex; gap: 5px 12px; align-items: center; flex-wrap: wrap; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+#compareKey b:first-child { color: #155fae; }
+#compareKey b:last-child { color: #ac5a03; }
+#compareKey b::before { content: ''; display: inline-block; width: 14px; height: 3px; background: currentColor; vertical-align: middle; margin-right: 5px; }
+#comparePlot { height: 210px; cursor: crosshair; touch-action: pan-y; }
+#comparePlot text { font-size: 11px; fill: #5f7489; }
+#comparePlot .grid { stroke: #e7eef6; }
+#comparePlot .zero { stroke: #acbfd6; }
+#comparePlot .guide { stroke: #8295ac; stroke-dasharray: 3 3; }
+#comparePlot .shares { color: #206ec2; }
+#comparePlot .index { color: #d47610; }
+#comparePlot path { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linejoin: round; }
+#comparePlot circle { fill: currentColor; stroke: white; stroke-width: 1.5; }
+.daily .table-wrap { max-height: 250px; position: relative; }
+.daily .data-table td { vertical-align: middle; padding: 7px 10px; height: 40px; }
+.daily .data-table th { padding: 9px 10px; }
+#flowDays tr { cursor: pointer; }
+#flowDays tr.is-latest td:first-child { box-shadow: inset 3px 0 var(--blue); }
+#flowDays button { padding: 0; background: transparent; border: 0; font-weight: 650; color: var(--blue); cursor: pointer; }
+#monitor .footnote, #trade .footnote { margin-top: 9px; color: #597087; font-size: 12px; }
+.trade-wrap { margin-top: 15px; max-height: 435px; }
+.trade-wrap .etf-code { display: block; margin-top: 2px; }
+.trade-wrap .tag { margin: 0 3px; }
+.trade-wrap td:first-child { background: #fff; position: sticky; left: 0; z-index: 1; }
+.trade-wrap th:first-child { left: 0; z-index: 5; }
+.trade-wrap td:first-child, .trade-wrap th:first-child { border-right: 1px solid var(--line-soft); }
+.section-break { justify-content: flex-start; align-items: baseline; margin-top: 38px; }
+.section-break h2 { margin: 0; font-size: 25px; }
+.section-break + .sub { margin: 6px 0 18px; }
+#snapshots { border-top: 4px solid var(--teal); }
+#snapshots .kicker { color: var(--teal); }
+#constraints { border-top: 4px solid var(--orange); }
+#constraints .kicker { color: #995200; }
+@media (max-width: 1100px) {
+  .monitor-stats > div { padding: 0 12px; }
+  .monitor-grid { gap: 18px; }
+}
+@media (max-width: 940px) {
+  .monitor-intro { gap: 4px; flex-direction: column; }
+  .monitor-grid { grid-template-columns: minmax(0, 1fr); }
+  .monitor-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 0; }
+  .monitor-stats > div:nth-child(3) { border: 0; }
+  .daily .table-wrap { max-height: 258px; }
+}
+@media (max-width: 580px) {
+  .monitor-intro { padding-top: 18px; }
+  .monitor-intro p { font-size: 12px; }
+  .monitor-stats { padding: 12px 0; margin: 12px 0 18px; }
+  .monitor-stats > div { padding: 0 9px; }
+  .monitor-stats .stat-label, .monitor-caption { font-size: 10.5px; }
+  .monitor-stats strong { font-size: clamp(17px, 5.4vw, 24px); }
+  .monitor-stats small { font-size: 10px; margin-left: 3px; }
+  .monitor-tools .seg button { padding: 7px 10px; }
+  .monitor-tools .metric-pick { font-size: 12px; }
+  #monitor h2, #trade h2 { font-size: 17px; }
+  .daily .data-table td, .daily .data-table th { padding: 7px 5px; font-size: 11px; }
+  #flowDays button { min-height: 28px; }
+  #compareKey { font-size: 11px; gap: 5px 8px; }
+  .trade-wrap td:first-child b { white-space: normal; display: block; width: 99px; }
+  .trade-wrap .tag { margin: 0; font-size: 9px; padding: 1px 3px; }
+}
 
-.notice { margin: 16px 0 19px; background: #eaf3ff; border: 1px solid #cfe1f5; border-left: 4px solid #2c75c8; border-radius: 12px; padding: 13px 17px; color: #3c5670; font-size: 13px; line-height: 1.7; }
-.notice strong { color: #163c66; margin-right: 8px; }
-.notice b { color: #0c3c70; }
 .summary-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 15px; }
 .stat-card { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 20px 20px 17px; position: relative; overflow: hidden; box-shadow: 0 8px 25px rgba(18, 44, 70, .035); }
 .stat-card::before { content: ''; position: absolute; left: 20px; top: 0; width: 42px; height: 4px; border-radius: 0 0 4px 4px; background: var(--blue); }
@@ -236,8 +301,6 @@ code { font-family: var(--mono); font-size: .92em; background: #edf4fb; padding:
 .noscript { margin: 20px auto; padding: 15px 20px; border: 1px solid #d4a63d; background: #fff5da; border-radius: 10px; width: min(900px, 90vw); }
 
 @media (max-width: 1100px) {
-  .hero { grid-template-columns: 1fr; gap: 22px; padding-top: 38px; }
-  .hero-side { display: none; }
   .summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .constraint-notes { grid-template-columns: 1fr; gap: 8px; }
   .method-grid { grid-template-columns: 1fr; gap: 26px; }
@@ -252,7 +315,8 @@ code { font-family: var(--mono); font-size: .92em; background: #edf4fb; padding:
   .brand-text small { font-size: 10px; }
   .panel { padding: 20px 17px 19px; border-radius: 18px; }
   .panel-head { flex-wrap: wrap; gap: 13px; }
-  .chart-value-box { border-left: 0; padding-left: 0; text-align: left; display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; min-width: 0; }
+  .chart-value-box { border-left: 0; padding-left: 0; text-align: left; display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; min-width: 0; max-width: 100%; }
+  .chart-value-box .delta, .window-badge { white-space: normal; }
   .chart-value-box .eyebrow { width: 100%; margin: 0; }
   .chart-big { justify-content: flex-start; }
   .delta { margin-top: 0; }
@@ -269,11 +333,13 @@ code { font-family: var(--mono); font-size: .92em; background: #edf4fb; padding:
   .footer-inner { padding: 18px 0 20px; }
 }
 @media (max-width: 540px) {
+  .monitor-tools .metric-pick { gap: 4px; }
+  #monitorDay { padding: 6px 3px; }
+  .as-of { font-size: 0; gap: 4px; }
+  .as-of b { font-size: 11px; }
+  .monitor-intro a { white-space: normal; }
   .summary-grid { grid-template-columns: 1fr; }
   .snapshot-grid { grid-template-columns: 1fr; }
-  .hero h1 { font-size: 40px; }
-  .lede { font-size: 15px; }
-  .notice { font-size: 12px; }
   .panel h2 { font-size: 21px; }
   .chart-big strong { font-size: 29px; }
   .seg button { padding: 7px 15px; }
@@ -284,6 +350,8 @@ code { font-family: var(--mono); font-size: .92em; background: #edf4fb; padding:
   .constraint-notes { font-size: 11px; }
   .dlg-value { margin-left: 0; width: 100%; text-align: right; }
 }
+.daily h2 { margin: 5px 0 15px; }
+.trade-wrap td { vertical-align: middle; }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   * { transition: none !important; animation: none !important; }

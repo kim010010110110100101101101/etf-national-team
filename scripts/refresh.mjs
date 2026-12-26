@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// Refresh source JSON from H-Jett/etf-radar (daily series) and Eastmoney (quarter total shares).
-// No SQLite, no server. Only two small JSON source files are rewritten, then build.mjs runs.
+// Refresh exchange series, market observations, fund NAVs and quarterly reports.
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { updateMarket } from './market-source.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = path.join(ROOT, 'data/source');
@@ -16,7 +16,7 @@ async function fetchText(url, opts = {}, attempts = 3) {
   let lastErr;
   for (let a = 0; a < attempts; a++) {
     try {
-      const res = await fetch(url, { headers: { 'User-Agent': UA, ...(opts.headers || {}) } });
+      const res = await fetch(url, { headers: { 'User-Agent': UA, ...(opts.headers || {}) }, signal: AbortSignal.timeout(20000) });
       if (!res.ok) throw new Error(`HTTP ${res.status} ${url}`);
       return await res.text();
     } catch (err) { lastErr = err; if (a + 1 < attempts) await sleep(700 * (a + 1)); }
@@ -45,7 +45,7 @@ async function fetchSseShares(date) {
   for (const r of rows) {
     const c = String(r.SEC_CODE || '').trim();
     const v = Number(String(r.TOT_VOL || '').replace(/,/g, ''));
-    if (c && Number.isFinite(v)) out.set(c, Math.round(v * 10000));
+    if (c && r.STAT_DATE === date && Number.isFinite(v) && v > 0) out.set(c, Math.round(v * 10000));
   }
   return out;
 }
@@ -62,7 +62,7 @@ async function fetchSzseShareHistory(code, start, end) {
     if (page === 1) pageCount = Number(blk.metadata?.pagecount || 1);
     for (const r of blk.data || []) {
       const d = r.size_date; const v = Number(String(r.current_size || '').replace(/,/g, ''));
-      if (d && Number.isFinite(v)) out.set(d, Math.round(v * 10000));
+      if (String(r.fund_code).trim() === code && d && Number.isFinite(v) && v > 0) out.set(d, Math.round(v * 10000));
     }
     page++;
   }
@@ -86,6 +86,11 @@ async function main() {
   const etfFile = JSON.parse(fs.readFileSync(path.join(SRC, 'etfs.json'), 'utf8'));
   const oldDaily = JSON.parse(fs.readFileSync(path.join(SRC, 'daily.json'), 'utf8'));
   const oldReports = JSON.parse(fs.readFileSync(path.join(SRC, 'reports.json'), 'utf8'));
+  const market = (daily) => updateMarket({
+    daily, etfs: etfFile.etfs, file: path.join(SRC, 'market.json'),
+    fetchJSON, fetchSseShares, fetchSzseShareHistory, mapLimit, ua: BROWSER_UA,
+  });
+  if (process.argv.includes('--market-only')) return market(oldDaily);
   const codes = etfFile.etfs.map((e) => e.code);
   const remoteMeta = await fetchJSON(`${RAW}/meta.json`);
   const years = [...new Set(remoteMeta.series_years || [])].filter((y) => y >= '2023').sort();
@@ -102,8 +107,7 @@ async function main() {
     }
     byCode[code] = { sm, pm };
   });
-  // 1b) H-Jett 的深市每日份额近期滞后（本次到 12-16），用交易所官方逐日接口补齐；
-  //     H-Jett 尚未收录的 12-25 沪市份额/全市场收盘价，再从交易所/东方财富补齐。
+  // 1b) 上游份额或价格有滞后时，用交易所逐日份额与东方财富日线补齐。
   //     官方来源失败时只警告，不破坏 H-Jett 的已有数据。
   const latestCommon = (field, subset) => {
     if (!subset.length) return null;
@@ -178,7 +182,6 @@ async function main() {
     shares: Object.fromEntries(codes.map((c) => [c, common.map((d) => pickS(c, d))])),
     prices: Object.fromEntries(codes.map((c) => [c, common.map((d) => pickP(c, d))])),
   };
-  fs.writeFileSync(path.join(SRC, 'daily.json'), JSON.stringify(daily));
   console.log('daily dates', common.length, 'new', newly.length, newly.slice(-5));
 
   // 2) quarterly fund total shares from Eastmoney FundArchivesDatas gmbd table.
@@ -200,17 +203,21 @@ async function main() {
       reportRows[d][code][1] = Number.isFinite(nav) ? Math.round(nav * 100) / 100 : null;
     }
   });
-  const dates = [...reportDates].sort();
-  for (const d of dates) {
-    if (codes.some((c) => !reportRows[d][c])) throw new Error('Missing report share for ' + d);
-  }
-  if (dates.length < oldReports.dates.length) throw new Error('Refusing to shrink report dates');
+  // Reports arrive one fund at a time. Avoid blocking daily updates on a partial quarter.
+  const dates = [...new Set([...oldReports.dates, ...reportDates])].sort().filter(d => {
+    if (codes.every(c => reportRows[d]?.[c]?.[0] > 0)) return true;
+    if (oldReports.by_date[d]) { reportRows[d] = oldReports.by_date[d]; return true; }
+    console.log('quarter pending complete disclosure:', d);
+    return false;
+  });
   // Canonical field order regardless of which async request finished first.
   const sortedRows = {};
   for (const d of dates) {
     sortedRows[d] = Object.fromEntries(codes.map((c) => [c, reportRows[d][c]]));
   }
   const reports = { source: oldReports.source, dates, by_date: sortedRows };
+  await market(daily);
+  fs.writeFileSync(path.join(SRC, 'daily.json'), JSON.stringify(daily));
   fs.writeFileSync(path.join(SRC, 'reports.json'), JSON.stringify(reports));
   console.log('reports', dates.length, 'latest', dates[dates.length - 1]);
 
