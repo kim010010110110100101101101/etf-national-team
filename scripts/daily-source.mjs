@@ -20,7 +20,7 @@ export async function calendar({ fetchJSON, fetchText, ua, warn, now = new Date(
       'https://www.szse.cn/api/report/exchange/onepersistenthour/monthList?month='+m,
       {headers:{'User-Agent':ua,Referer:'https://www.szse.cn/'}})));
     return sessionTargets(data.flatMap(j=>j.data),now);
-  } catch (err) { warn('深交所日历',err); }
+  } catch (err) { warn('深交所日历 '+(err.cause?.code ?? err.message.match(/HTTP \d+/)?.[0] ?? err.name),err); }
   try {
     const js = await fetchText('https://www.sse.com.cn/js/common/systemDate_global.js',{headers:{'User-Agent':ua}});
     if (!js.includes('"'+today+'"')) throw Error('Stale calendar');

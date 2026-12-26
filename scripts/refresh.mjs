@@ -53,15 +53,35 @@ async function fetchSseShares(date) {
 }
 
 async function fetchSzseShareHistory(code, start, end) {
+  const errors = [];
+  const merged = new Map();
+  // Both exchange sites publish the same dated history. Avoid the undated, pre-open list.
+  for (const origin of ['https://www.szse.cn','https://fund.szse.cn']) {
+    try {
+      const rows = await szseHistory(origin, code, start, end);
+      for (const [date,value] of rows) if (!merged.has(date)) merged.set(date,value);
+      if (merged.has(end)) return merged;
+      errors.push(origin+' 未报 '+end);
+    } catch (err) {
+      const reason = err.cause?.code ?? err.message.match(/HTTP \d+/)?.[0] ?? err.name;
+      errors.push(origin+' '+reason);
+    }
+  }
+  if (errors.length) warn('深交所 '+code+' '+errors.join(' / '));
+  return merged;
+}
+
+async function szseHistory(origin, code, start, end) {
   const out = new Map();
   let page = 1, pageCount = 1;
   while (page <= pageCount) {
-    const u = new URL('https://fund.szse.cn/api/report/ShowReport/data');
+    const u = new URL('/api/report/ShowReport/data',origin);
     for (const [k, v] of Object.entries({ SHOWTYPE: 'JSON', CATALOGID: 'fund_jjgm', TABKEY: 'tab1', txtDm: code, txtStart: start, txtEnd: end, PAGENO: String(page) })) u.searchParams.set(k, v);
-    const j = await fetchJSON(u, { headers: { 'User-Agent': BROWSER_UA, Referer: 'https://fund.szse.cn/', Accept: 'application/json, text/javascript, */*; q=0.01' } });
+    const j = JSON.parse(await fetchText(u, { headers: { 'User-Agent': BROWSER_UA, Referer: origin+'/', Accept: 'application/json, text/javascript, */*; q=0.01' } },1));
     const blk = Array.isArray(j) ? j[0] : null;
     if (!blk) throw new Error('SZSE fund_jjgm changed format: ' + code);
     if (page === 1) pageCount = Number(blk.metadata?.pagecount || 1);
+    if (!Number.isInteger(pageCount) || pageCount > 100) throw Error('Unexpected SZSE page count');
     for (const r of blk.data || []) {
       const d = r.size_date; const v = Number(String(r.current_size || '').replace(/,/g, ''));
       if (String(r.fund_code).trim() === code && d && Number.isFinite(v) && v > 0) out.set(d, Math.round(v * 10000));
