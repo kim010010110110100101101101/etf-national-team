@@ -5,8 +5,8 @@ on:
     branches: [main]
   workflow_dispatch:
   schedule:
-    # 每个工作日 09:13 UTC = 北京时间 17:13
-    - cron: '13 9 * * 1-5'
+    # 每天一次：09:13 UTC = 北京时间 17:13
+    - cron: '13 9 * * *'
 
 permissions:
   contents: write

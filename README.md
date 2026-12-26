@@ -46,7 +46,7 @@ git remote add origin git@github.com:<your-name>/<repo>.git
 git push -u origin main
 ```
 
-然后到仓库 **Settings → Pages → Build and deployment → Source**，选择 **GitHub Actions**。仓库里的 `.github/workflows/pages.yml` 会在 push、手动触发和每个工作日 09:13 UTC（北京时间 17:13）升级数据并部署。
+然后到仓库 **Settings → Pages → Build and deployment → Source**，选择 **GitHub Actions**。仓库里的 `.github/workflows/pages.yml` 会在 push、手动触发和每天 09:13 UTC（北京时间 17:13）升级数据并部署。
 
 如果不想用 Actions：把 **Source** 设成 **Deploy from a branch**，选 `main` 分支的 `/docs` 目录也能直接托管；两者任选其一。
 
