@@ -12,7 +12,7 @@ const OUT = path.resolve(process.argv[2] || path.join(ROOT, '国家队宽基ETF_
 const html = fs.readFileSync(path.join(DOCS, 'index.html'), 'utf8');
 const css = fs.readFileSync(path.join(DOCS, 'assets/style.css'), 'utf8');
 // The same dependency order as the ES modules. All module-level names are unique.
-const app = ['finance','margin','history','research','monitor','app'].map(name => {
+const app = ['navigation','finance','margin','history','research','monitor','app'].map(name => {
   const js = fs.readFileSync(path.join(DOCS, 'assets', name + '.js'), 'utf8');
   return js.replace(/^import .* from '.*';$/gm, '').replace(/^export /gm, '');
 }).join('\n');

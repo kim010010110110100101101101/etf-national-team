@@ -1,3 +1,5 @@
+import { saveDashboardURL } from './navigation.js?v=20261226-8';
+
 export const marginMarkets = { '007':'沪市', '001':'深市', '002':'北交所' };
 
 const marginCodes = Object.keys(marginMarkets);
@@ -125,6 +127,7 @@ export function initMargin({ $, fnum, signed, deltaClass, niceStep }) {
     plot.setAttribute('aria-valuenow',i+1);
     plot.setAttribute('aria-valuetext',period(p)+' '+marginFields[field]+' '+money(p[field]));
     $('marginReset').hidden = pinned == null;
+    $('marginRange').textContent = p.label;
     $('marginPoint').innerHTML = `<strong>${period(p)}</strong>${p.partial?` <span class="tag tag-pending">${progress(p)}</span>`:''}` +
       `<span>${marginFields[field]} ${money(p[field])}</span><span>较上期 ${change(p['d'+field],' 亿元')} ${change(p['p'+field],'%')}</span>` +
       (compare ? `<span>累计 ${pct(p.relative)}　宽基 ${pct(p.relativeShares)}</span>` : '');
@@ -277,12 +280,16 @@ export function initMargin({ $, fnum, signed, deltaClass, niceStep }) {
     url.searchParams.set('marginFreq',freq);
     url.searchParams.set('marginMetric',field);
     url.searchParams.set('marginView',compare?'compare':'level');
-    try { history.replaceState(null,'',url); } catch { /* offline */ }
+    saveDashboardURL(url);
     render();
   }
   $('marginTabs').onclick = e => { if (e.target.dataset.freq) { freq = e.target.dataset.freq; update(); } };
   $('marginMode').onclick = e => { if (e.target.dataset.mode) { compare = e.target.dataset.mode==='compare'; update(); } };
   select.onchange = () => { field = select.value; update(); };
   new ResizeObserver(chart).observe(plot);
-  return next => { data = next; render(); };
+  return next => {
+    if (data === next) { chart(); return; }
+    data = next;
+    render();
+  };
 }

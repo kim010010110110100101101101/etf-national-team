@@ -1,7 +1,8 @@
-import { initMonitor } from './monitor.js?v=20261226-6';
-import { makeView } from './history.js?v=20261226-7';
-import { initMargin } from './margin.js?v=20261226-7';
-import { labTable, sourceLink } from './research.js?v=20261226-6';
+import { initNavigation, saveDashboardURL } from './navigation.js?v=20261226-8';
+import { initMonitor } from './monitor.js?v=20261226-8';
+import { makeView } from './history.js?v=20261226-8';
+import { initMargin } from './margin.js?v=20261226-8';
+import { labTable, sourceLink } from './research.js?v=20261226-8';
 
 const FREQ = ['day', 'week', 'month', 'quarter'];
 const FNAME = { day: '日', week: '周', month: '月', quarter: '季' };
@@ -88,16 +89,16 @@ async function main() {
     for (const opt of $$('#metricSelect option')) opt.disabled = !ready && ['v','tr'].includes(opt.value);
     if (!ready && ['v','tr'].includes(state.metric)) state.metric = 's';
     fillStatic();
-    renderOverview();
-    drawMargin(view.out.margin);
-    renderEtfTable();
-    renderCalibration();
-    renderSnapshots();
-    renderConstraints();
-    renderActions();
+    $('metricSelect').value = state.metric;
     return view;
   }
-  initMonitor(raw, { $, $$, fnum, signed, deltaClass, selectAsOf });
+  const views = {
+    trend: () => { renderOverview(); drawMargin(state.data.margin); },
+    periods: renderOverview, etfs: renderEtfTable, snapshots: renderSnapshots,
+    calibration: renderCalibration, constraints: renderConstraints, actions: renderActions,
+  };
+  const onView = initMonitor(raw, { $, $$, fnum, signed, deltaClass, selectAsOf, views });
+  initNavigation({ $, $$, onView });
   document.documentElement.dataset.ready = 'true';
   window.__APP_READY__ = true;
   window.__APP_STATE__ = state;
@@ -114,13 +115,11 @@ function applyQuery() {
 }
 
 function syncURL() {
-  try {
-    const u = new URL(location.href);
-    u.searchParams.set('freq', state.freq);
-    u.searchParams.set('metric', state.metric);
-    u.searchParams.set('chart', state.chartType);
-    history.replaceState(null, '', u);
-  } catch (_) { /* file:// or restricted context; ignore */ }
+  const u = new URL(location.href);
+  u.searchParams.set('freq', state.freq);
+  u.searchParams.set('metric', state.metric);
+  u.searchParams.set('chart', state.chartType);
+  saveDashboardURL(u);
 }
 
 function syncChartTypeControls() {
@@ -131,7 +130,7 @@ function syncChartTypeControls() {
 
 function fillStatic() {
   const m = state.data.meta;
-  $('headerAsOf').textContent = ($('headerAsOf').classList.contains('in-replay') ? '复盘 ' : '') + m.asOf;
+  $('headerAsOf').textContent = $('headerAsOf').classList.contains('in-replay') ? '复盘' : '截至';
   document.documentElement.dataset.asOf = m.asOf;
   $('statH0Value').textContent = fnum(m.h0Value, 1);
   $('statH0ValueSub').textContent = `${(m.h0Value / 10000).toFixed(2)} 万亿元 · 截至 ${m.asOf}`;
@@ -164,7 +163,8 @@ function fillStatic() {
 }
 
 function bindEvents() {
-  $('freqTabs').addEventListener('click', (ev) => {
+  $('periodFreq').innerHTML = $('freqTabs').innerHTML;
+  for (const tabs of [$('freqTabs'), $('periodFreq')]) tabs.addEventListener('click', (ev) => {
     const b = ev.target.closest('button[data-freq]');
     if (!b || state.freq === b.dataset.freq) return;
     state.freq = b.dataset.freq;
@@ -217,7 +217,10 @@ function bindEvents() {
   });
   window.addEventListener('resize', () => {
     clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(() => { if (state.data) { renderOverview(); if (state.dlg) renderDialog(); } }, 130);
+    resizeTimer = setTimeout(() => {
+      if (!$('trend').hidden && state.data) renderOverview();
+      if (state.dlg) renderDialog();
+    }, 130);
   });
 }
 
@@ -229,7 +232,7 @@ function renderOverview() {
   const last = pts[pts.length - 1];
   const metric = state.metric;
   const mcfg = METRIC[metric];
-  for (const b of $$('#freqTabs button')) b.setAttribute('aria-pressed', String(b.dataset.freq === f));
+  for (const b of $$('#freqTabs button, #periodFreq button')) b.setAttribute('aria-pressed', String(b.dataset.freq === f));
   syncChartTypeControls();
   $('metricSelect').value = metric;
   $('windowLabel').textContent = `${FNAME[f]} · ${w.label} · ${w.start} → ${w.end} · ${w.count} ${FUNIT[f]}`;
@@ -237,7 +240,7 @@ function renderOverview() {
   if (metric === 'raw') $('chartTitle').textContent = '原始上市份额 · 22只宽基合计';
   if (metric === 'tr') $('chartTitle').textContent = 'H0 含息指数 · 22只宽基合计';
   $('chartSub').textContent = {
-    s: '全部持有人的场内份额，已统一拆分和合并前后的单位。份额增加无法单独确认汇金买入。',
+    s: '已调整拆分与合并。份额反映全部持有人，无法单独确认汇金买卖。',
     raw: '保留交易所原始单位，拆分或合并可能造成跳变。请切换可比口径核对。',
     v: '按 2025 年报 H0 × 可比收盘价回算，不含现金分红。披露前为事后假设。',
     tr: '以 2023 年末为 100，按 H0 固定组合回算，分红按除息日收盘价再投资。披露前为事后假设。',
@@ -247,6 +250,7 @@ function renderOverview() {
   const prev = value - (delta || 0);
   const pct = delta == null || !prev ? null : delta / prev * 100;
   $('chartValue').textContent = fnum(value, mcfg.digits);
+  $('chartMeasure').textContent = last.partial ? '本期截至 '+last.t : '期末值';
   $('chartValueUnit').textContent = mcfg.unit;
   if (delta == null) {
     $('chartDelta').textContent = '—';
@@ -254,10 +258,12 @@ function renderOverview() {
     const pctText = pct == null ? '' : `（${pct > 0 ? '+' : ''}${pct.toFixed(2)}%）`;
     $('chartDelta').innerHTML = `较上期 <b class="${deltaClass(delta)}">${signed(delta, mcfg.digits)} ${mcfg.unit}</b>${pctText}`;
   }
-  $('chartFoot').innerHTML = `<span>窗口：${w.start} → ${w.end} · ${w.count} ${FUNIT[f]} · 数据截至 ${d.meta.asOf} · ${state.chartType === 'bar' ? '柱状图（0 起）' : '折线图'}</span><span>滑动查看详情 · 绿色圆点为份额折算</span>`;
+  const converted = pts.some(p => p.events?.some(e => e.includes('×')));
+  $('chartFoot').innerHTML = `<span class="short-window">${w.start} → ${w.end} · ${w.count} ${FUNIT[f]}</span>` +
+    (converted ? '<span class="conversion-key">份额折算</span>' : '') + '<span>滑动查看详情</span>';
   $('trendChart').setAttribute('aria-label', `${state.freq === 'day' ? '日' : state.freq === 'week' ? '周' : state.freq === 'month' ? '月' : '季'}频度 ${$('chartTitle').textContent} · ${state.chartType === 'bar' ? '柱状图' : '折线图'}走势，${w.start} 至 ${w.end}`);
   drawChart($('trendChart'), pts, { metric, freq: f, chartType: state.chartType, tooltip: $('chartTooltip'), hoverCanvas: $('trendHover') });
-  renderPeriodTable(pts);
+  if (!$('periods').hidden) renderPeriodTable(pts);
 }
 
 function periodRowHTML(p, freq, isLatest) {
@@ -291,7 +297,6 @@ function renderPeriodTable(pts) {
   const f = state.freq;
   const w = state.data.windows[f];
   $('periodTable').classList.toggle('hide-cal', f !== 'quarter');
-  $('periodCount').textContent = `${pts.length} ${FUNIT[f]}`;
   $('periodsSub').textContent = `${FNAME[f]}频度 · ${w.label} · ${w.start} → ${w.end} · ${pts.length} ${FUNIT[f]}`;
   $('periodBody').innerHTML = periodRowsHTML(pts, f);
 }

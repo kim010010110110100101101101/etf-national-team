@@ -7,31 +7,89 @@
   <meta name="color-scheme" content="light">
   <title>国家队宽基ETF · 汇金系持仓基准观察</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230b2540'/%3E%3Cpath d='M13 43 26 27l9 10 16-20' fill='none' stroke='%236ed6d1' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='51' cy='17' r='4' fill='%23f5a43d'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="./assets/style.css?v=20261226-7">
+  <link rel="stylesheet" href="./assets/style.css?v=20261226-8">
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主内容</a>
   <header class="site-header">
     <div class="wrap header-inner">
-      <a class="brand" href="./" aria-label="回到首页">
+      <a class="brand" href="#trend" aria-label="回到首页">
         <span class="brand-mark" aria-hidden="true"><i></i><b></b></span>
         <span class="brand-text"><strong>国家队宽基ETF</strong><small>汇金系持仓基准</small></span>
       </a>
-      <nav class="top-nav" aria-label="页面导航">
-        <a href="#trend">走势</a>
-        <a href="#margin">两融余额</a>
-        <a href="#monitor">每日监测</a>
-        <a href="#trade">交易明细</a>
-        <a href="#research">资金研究</a>
-        <a href="#snapshots">汇金披露</a>
-        <a href="#events">事件研究</a>
-        <a href="#method">口径</a>
+      <nav class="top-nav" aria-label="主导航">
+        <a href="#trend" aria-current="page"><span>市场</span>总览</a>
+        <a href="#monitor">资金<span>监测</span></a>
+        <a href="#research"><span>专题</span>研究</a>
+        <a href="#snapshots"><span>汇金</span>披露</a>
+        <a href="#method"><span>数据</span>口径</a>
       </nav>
-      <div class="as-of"><span class="status-dot" aria-hidden="true"></span>数据截至 <b id="headerAsOf">—</b></div>
+      <div class="as-of">
+        <label class="date-picker" title="选择全站复盘日期">
+          <span class="status-dot" aria-hidden="true"></span><b id="headerAsOf">截至</b>
+          <select id="monitorDay" aria-label="复盘截至日期"></select>
+        </label>
+        <button type="button" class="reset-date" id="latestDay" disabled>返回最新</button>
+      </div>
     </div>
   </header>
 
-  <main id="main" class="wrap">
+  <div class="wrap view-tools">
+    <nav class="sub-nav" aria-label="市场总览">
+      <a href="#trend" aria-current="page">宽基与两融</a>
+      <a href="#periods">分期明细</a>
+      <a href="#etfs">单只 ETF</a>
+    </nav>
+    <nav class="sub-nav" aria-label="资金监测" hidden>
+      <a href="#monitor">每日监测</a>
+      <a href="#trade">交易明细</a>
+    </nav>
+    <nav class="sub-nav" aria-label="专题研究" hidden>
+      <a href="#research">资金分析</a>
+      <a href="#alarms">异常交易</a>
+      <a href="#peers">指数对照</a>
+      <a href="#exposure">行业穿透</a>
+      <a href="#events">事件研究</a>
+    </nav>
+    <nav class="sub-nav" aria-label="汇金披露" hidden>
+      <a href="#snapshots">历史快照</a>
+      <a href="#calibration">季报校准</a>
+      <a href="#constraints">持仓假设</a>
+    </nav>
+    <nav class="sub-nav" aria-label="数据口径" hidden>
+      <a href="#method">指标说明</a>
+      <a href="#sources">数据来源</a>
+      <a href="#actions">折算与分红</a>
+    </nav>
+    <a href="#margin" class="margin-jump" data-for="trend">两融余额 ↓</a>
+  </div>
+  <div class="wrap" id="context">
+    <p id="replayInfo" class="callout callout-amber" hidden></p>
+    <div id="filters" data-for="monitor trade research alarms peers exposure" hidden>
+      <div class="seg" id="scopeTabs" data-for="monitor trade research alarms" hidden role="group" aria-label="监测样本">
+        <button type="button" data-scope="broad" aria-pressed="true">宽基 · 22 只</button>
+        <button type="button" data-scope="chips" aria-pressed="false">半导体 · 7 只</button>
+      </div>
+      <div class="seg seg-compact" id="spanTabs" data-for="monitor peers exposure" hidden role="group" aria-label="最近交易日">
+        <button data-span="5" aria-pressed="true">5 日</button>
+        <button data-span="20" aria-pressed="false">20 日</button>
+        <button data-span="60" aria-pressed="false">60 日</button>
+      </div>
+    </div>
+    <div class="monitor-tools exclusion" data-for="monitor trade" hidden>
+      <label class="metric-pick">剔除方式 <select id="exclusion">
+        <option value="absolute">每日净额绝对值前三</option>
+        <option value="positive">每日正净申购额前三</option>
+        <option value="shares">每日正份额增量前三</option>
+        <option value="fixed">区间正净申购额前三</option>
+      </select></label>
+      <details data-for="monitor" hidden><summary>对比四种剔除结果</summary>
+        <span class="footnote" id="sensitivity"></span>
+      </details>
+    </div>
+  </div>
+
+  <main id="main" class="wrap" tabindex="-1">
     <section class="panel chart-panel" id="trend" aria-labelledby="chartTitle">
       <div class="panel-head">
         <div class="panel-title">
@@ -40,7 +98,7 @@
           <p class="sub" id="chartSub">—</p>
         </div>
         <div class="chart-value-box">
-          <div class="eyebrow">期末值</div>
+          <div class="eyebrow" id="chartMeasure">期末值</div>
           <div class="chart-big"><strong id="chartValue">—</strong><span id="chartValueUnit">亿份</span></div>
           <div id="chartDelta" class="delta">—</div>
         </div>
@@ -119,20 +177,27 @@
             </div>
           </div>
         </div>
-        <div id="marginKey"></div>
-        <div id="marginPlot" role="slider" tabindex="0" aria-label="查看两融历史，左右方向键切换，Esc 返回期末" aria-valuemin="1"></div>
-        <div class="margin-inspect">
-          <div id="marginPoint"></div>
-          <button type="button" class="reset-date" id="marginReset" hidden>返回期末</button>
-        </div>
-        <div id="marginMetrics" class="monitor-stats"></div>
-        <div class="margin-readout">
-          <span id="marginDirection"></span>
-          <span id="marginContext"></span>
+        <div class="margin-layout">
+          <div class="margin-graph">
+            <div id="marginKey"></div>
+            <div id="marginPlot" role="slider" tabindex="0" aria-label="查看两融历史，左右方向键切换，Esc 返回期末" aria-valuemin="1"></div>
+            <div class="margin-inspect">
+              <div id="marginPoint"></div>
+              <button type="button" class="reset-date" id="marginReset" hidden>返回期末</button>
+            </div>
+          </div>
+          <aside class="margin-side" aria-label="所选期间明细">
+            <div class="margin-side-label">同期数据 <span id="marginRange"></span></div>
+            <div id="marginMetrics" class="monitor-stats"></div>
+            <div class="margin-readout">
+              <span id="marginDirection"></span>
+              <span id="marginContext"></span>
+            </div>
+          </aside>
         </div>
         <div class="margin-foot">
           <span id="marginCorrelation"></span>
-          <span>滑动查看，点选固定 · <a href="#monitor">切换复盘日期</a></span>
+          <span>点选图表固定读数 · <a href="#marginMethod">计算口径</a></span>
         </div>
         <details id="marginDetails">
           <summary id="marginSummary">分期明细与分市场余额</summary>
@@ -156,40 +221,17 @@
       </div>
     </section>
 
-    <section class="panel" id="monitor" aria-label="每日资金监测">
-      <div class="kicker">03 / 每日资金监测</div>
+    <section class="panel" id="monitor" hidden aria-label="每日资金监测">
       <div class="monitor-tools">
-        <div class="seg" id="scopeTabs" role="group" aria-label="监测样本">
-          <button type="button" data-scope="broad" aria-pressed="true">宽基 · 22 只</button>
-          <button type="button" data-scope="chips" aria-pressed="false">半导体 · 7 只</button>
-        </div>
-        <div class="monitor-tools date-tools">
-          <label class="metric-pick">复盘截至 <select id="monitorDay"></select></label>
-          <button type="button" class="reset-date" id="latestDay">返回最新</button>
-        </div>
+        <h2>当日资金概况</h2>
+        <a href="#trade" class="section-link">查看交易明细 →</a>
       </div>
-      <p id="replayInfo" class="callout callout-amber" hidden></p>
-      <p class="sub">监测覆盖全部持有人，无法识别汇金买卖。<a href="#snapshots">查看汇金历史披露 →</a></p>
       <p id="monitorWarning" class="callout callout-amber" hidden></p>
-      <div class="monitor-tools exclusion">
-        <label class="metric-pick">剔除方式 <select id="exclusion">
-          <option value="absolute">每日净额绝对值前三</option>
-          <option value="positive">每日正净申购额前三</option>
-          <option value="shares">每日正份额增量前三</option>
-          <option value="fixed">区间正净申购额前三</option>
-        </select></label>
-        <span class="footnote" id="sensitivity"></span>
-      </div>
       <div class="monitor-stats" id="flowStats" aria-live="polite"></div>
       <div class="monitor-grid">
         <div class="compare">
           <div class="monitor-tools">
             <h2>份额与指数</h2>
-            <div class="seg seg-compact" id="spanTabs" role="group" aria-label="最近交易日">
-              <button data-span="5" aria-pressed="true">5 日</button>
-              <button data-span="20" aria-pressed="false">20 日</button>
-              <button data-span="60" aria-pressed="false">60 日</button>
-            </div>
           </div>
           <div class="compare-head">
             <label class="metric-pick">对照 <select id="compareIndex"></select></label>
@@ -212,12 +254,11 @@
       <div class="lab window-summary">
         <h2>宽基与半导体 · 同期对比</h2>
         <div id="periodSummary"></div>
-        <p class="footnote">同一窗口内，期末连续净赎回可以与全期净申购并存。指数反映成分股价格变化，ETF 份额反映全部持有人的净申赎，两者方向可以不同。连续天数仅在所选窗口内统计。</p>
+        <p class="footnote">同一窗口内，期末连续净赎回可以与全期净申购并存。指数反映成分股价格变化，ETF 份额反映全部持有人的净申赎，两者方向可以不同。连续天数仅在所选窗口内统计。<a href="#snapshots">汇金历史披露 →</a></p>
       </div>
     </section>
 
-    <section class="panel" id="trade">
-      <div class="kicker">04 / 交易明细</div>
+    <section class="panel" id="trade" hidden>
       <div class="monitor-tools">
         <h2 id="tradeTitle">交易明细</h2>
         <label class="metric-pick">排序
@@ -231,11 +272,11 @@
           </select>
         </label>
       </div>
-      <p class="sub">标记对应上方剔除方式。净申赎按折算后份额增减 × 当日单位净值估算，含实物申赎。涨跌幅含除权与分红调整。</p>
+      <p class="sub">标记对应所选剔除方式。净申赎按折算后份额增减 × 当日单位净值估算，含实物申赎。涨跌幅含除权与分红调整。</p>
       <div class="table-wrap trade-wrap">
         <table class="data-table" aria-labelledby="tradeTitle">
           <thead><tr>
-            <th>基金</th><th class="num">份额增减 <small>亿份</small></th><th class="num">估算净申赎 <small>亿元</small></th>
+            <th>基金</th><th class="num">估算净申赎 <small>亿元</small></th><th class="num">份额增减 <small>亿份</small></th>
             <th class="num">净流入率</th><th class="num">涨跌幅</th><th class="num">收盘折溢价</th><th class="num">成交额 <small>亿元</small></th>
             <th class="num">放量倍数</th><th class="num">收盘价 <small>元</small></th><th class="num">单位净值 <small>元</small></th>
             <th class="num">上市份额 <small>亿份</small></th>
@@ -246,11 +287,10 @@
       <p class="footnote">折溢价为收盘价相对当日单位净值的偏离。成交额达到此前 20 个交易日均值的 2 倍时标记放量。折价或放量均不能单独确认卖方身份。<a href="#method">计算口径</a></p>
     </section>
 
-    <section class="panel lab" id="research">
-      <div class="kicker">资金研究 / <span id="researchScope"></span></div>
+    <section class="panel lab" id="research" hidden>
       <div class="monitor-tools">
         <h2>净流入率与集中度</h2>
-        <span class="footnote">滚动交易日 · 全部样本，剔除方式仅影响上方监测</span>
+        <span class="footnote">全部样本 · 未剔除前三</span>
       </div>
       <div id="rateTable"></div>
       <p class="footnote">净流入率以期初上市份额 × 单位净值为分母。强度为估算净额 / 成交额。CR3 和 HHI 分别为净申购额前三占比与各基金占比平方和，仅对区间净申购为正的基金计算。广度为净申购只数 / 总只数。</p>
@@ -264,22 +304,26 @@
           <p class="footnote">横轴为含分红涨跌幅，纵轴为净流入率。圆面积反映区间成交额，颜色区分跟踪指数。点选或聚焦查看单只。</p>
         </div>
       </div>
+    </section>
+    <section class="panel lab" id="alarms" hidden>
       <h2>异常交易与尾盘占比</h2>
       <p id="alarmSummary" class="sub"></p>
       <div id="alarmTable"></div>
       <p class="footnote">分位对比此前 250 个交易日，Z 值基于成交额自然对数。净赎回和折价仅在当日为负时按反向大小排名。连续天数正为申购，负为赎回。尾盘取 14:30 后六根 5 分钟线占全天 48 根成交额比例，偏离为相对前 20 日均值的百分点差。缺历史盘口价差与盘中 IOPV，收盘折溢价仅作日终观察。</p>
     </section>
-    <section class="panel lab" id="peers">
+    <section class="panel lab" id="peers" hidden>
       <div class="kicker">横向比较 / 宽基</div>
       <div class="monitor-tools"><h2>同指数对照与跨指数同步性</h2><span class="footnote" id="groupDate"></span></div>
       <p class="sub" id="groupNote"></p><div id="groupTable"></div>
       <p class="footnote">同步性为组内净申赎方向与组净额同向的只数占比。对照组取同指数候选中与样本单只平均规模及成交额最接近的一只，列出规模差异。候选在 2025 年报前十名持有人中未见汇金，仍可能有未披露持仓。匹配仅供横向比较，不能用来确认买卖主体。</p>
       <details><summary>对照样本与年报来源</summary><p class="footnote" id="controlSources"></p></details>
+    </section>
+    <section class="panel lab" id="exposure" hidden>
       <h2>半导体重点股 · 披露权重穿透</h2>
       <p class="sub" id="exposureNote"></p><div id="exposureTable"></div>
       <p class="footnote">逐日用估算净申赎额 × 截至当日已公告的最近季报前十重仓权重。宽基与行业 ETF 分列，覆盖以有权重且可估算的基金交易日计。未进入前十的股票权重未知，不补零。结果仅为已披露部分的敞口变化估算，未采用每日申赎清单，无法还原股票成交。</p>
     </section>
-    <section class="panel lab" id="events">
+    <section class="panel lab" id="events" hidden>
       <div class="kicker">事件研究 / 沪深300</div>
       <div class="monitor-tools"><h2>连续赎回后，市场如何变化</h2><span class="footnote" id="eventRange"></span></div>
       <p class="sub">沪深300 四只样本连续 3 日合计净赎回，累计净赎回率超过阈值，信号日合计成交额达到历史分位。</p>
@@ -295,40 +339,41 @@
       <p class="footnote">前 250 日预热，按最长 20 个交易日去重，剔除尚未到期、缺行情和跨样本切分日的交易。510300 开盘买入、期末收盘卖出，计分红与双边成本。超额对比同期 510500 含息毛回报。胜率区间采用 Wilson 法，最不利变动取持有期间最差收盘相对入场价的跌幅。假设入场时已取得信号，原始发布时间和数据修订不可回放。固定选样与调参有偏差，样本外仅为时间切分，无法由此推算国家队操作概率。</p>
     </section>
 
-    <div class="section-break"><h2>宽基历史与固定基准</h2><span id="rangeChip"></span></div>
-    <p class="sub">以下仅统计 22 只宽基。H0 取 2025 年末汇金系披露份额，公布前的历史市值按事后固定样本回算，无法反映实际持仓。</p>
+    <div data-for="snapshots" hidden>
+      <div class="section-break"><h2>宽基历史与固定基准</h2><span id="rangeChip"></span></div>
+      <p class="sub">以下仅统计 22 只宽基。H0 取 2025 年末汇金系披露份额，公布前的历史市值按事后固定样本回算，无法反映实际持仓。</p>
 
-    <section class="summary-grid" aria-label="核心指标">
-      <article class="stat-card accent-blue">
-        <div class="stat-label">H0 固定基准市值 <span class="info-dot" title="H0 × 当日收盘价；不交易假设">i</span></div>
-        <div class="stat-value"><span id="statH0Value">—</span><span class="unit">亿元</span></div>
-        <p id="statH0ValueSub" class="stat-sub">—</p>
-      </article>
-      <article class="stat-card accent-orange">
-        <div class="stat-label">22只上市份额</div>
-        <div class="stat-value"><span id="statShare">—</span><span class="unit">亿份</span></div>
-        <p id="statShareSub" class="stat-sub">交易所披露的上市份额</p>
-      </article>
-      <article class="stat-card accent-teal">
-        <div class="stat-label">2025年报 H0</div>
-        <div class="stat-value"><span id="statH0">—</span><span class="unit">亿份</span></div>
-        <p id="statH0Sub" class="stat-sub">汇金系 · 2025-12-31</p>
-      </article>
-      <article class="stat-card accent-violet">
-        <div class="stat-label">最新季报校准</div>
-        <div class="stat-value stat-quarter"><span id="statCal">—</span></div>
-        <p id="statCalSub" class="stat-sub">—</p>
-      </article>
-    </section>
+      <section class="summary-grid" aria-label="核心指标">
+        <article class="stat-card accent-blue">
+          <div class="stat-label">H0 固定基准市值 <span class="info-dot" title="H0 × 当日收盘价；不交易假设">i</span></div>
+          <div class="stat-value"><span id="statH0Value">—</span><span class="unit">亿元</span></div>
+          <p id="statH0ValueSub" class="stat-sub">—</p>
+        </article>
+        <article class="stat-card accent-orange">
+          <div class="stat-label">22只上市份额</div>
+          <div class="stat-value"><span id="statShare">—</span><span class="unit">亿份</span></div>
+          <p id="statShareSub" class="stat-sub">交易所披露的上市份额</p>
+        </article>
+        <article class="stat-card accent-teal">
+          <div class="stat-label">2025年报 H0</div>
+          <div class="stat-value"><span id="statH0">—</span><span class="unit">亿份</span></div>
+          <p id="statH0Sub" class="stat-sub">汇金系 · 2025-12-31</p>
+        </article>
+        <article class="stat-card accent-violet">
+          <div class="stat-label">最新季报校准</div>
+          <div class="stat-value stat-quarter"><span id="statCal">—</span></div>
+          <p id="statCalSub" class="stat-sub">—</p>
+        </article>
+      </section>
+    </div>
 
-    <section class="panel" id="periods">
+    <section class="panel" id="periods" hidden>
       <div class="panel-head">
         <div class="panel-title">
-          <div class="kicker">05 / 分期明细</div>
-          <h2>期末数据表</h2>
+          <h2>22 只宽基 · 分期明细</h2>
           <p class="sub" id="periodsSub">—</p>
         </div>
-        <span class="count-chip" id="periodCount">—</span>
+        <div id="periodFreq" class="seg" role="group" aria-label="分期明细周期"></div>
       </div>
       <div class="table-wrap period-wrap">
         <table class="data-table" id="periodTable">
@@ -348,10 +393,9 @@
       <p class="footnote">展示窗口：日 3个月 · 周 1年 · 月/季 3年。季报校准列仅在季度切页有值；日度份额为交易所上市份额，季报为基金总份额（含场外）。</p>
     </section>
 
-    <section class="panel" id="etfs">
+    <section class="panel" id="etfs" hidden>
       <div class="panel-head">
         <div class="panel-title">
-          <div class="kicker">06 / ETF 明细</div>
           <h2>22只宽基ETF · 2025年末固定基准</h2>
           <p class="sub">按最新 H0 基准市值排序。点击任意一行，查看单只ETF的日/周/月/季序列。</p>
         </div>
@@ -375,10 +419,9 @@
       <p class="footnote">H0 = 2025年报上市基金前十名持有人中的汇金系账户（汇金投资、汇金资管及汇金资管专户）合计；22只宽基中未发现社保/证金/养老金进入前十。权重按 H0 基准市值计算。点击行可看单只 ETF 的完整序列。</p>
     </section>
 
-    <section class="panel" id="snapshots">
+    <section class="panel" id="snapshots" hidden>
       <div class="panel-head">
         <div class="panel-title">
-          <div class="kicker">07 / 具名披露</div>
           <h2>汇金系历史持仓快照</h2>
           <p class="sub">半年报/年报中的具名披露值。各期以 22 只报告全部公布为准。</p>
         </div>
@@ -387,10 +430,9 @@
       <p class="footnote">H0 合计单位为亿份，市值为披露份额 × 该日收盘价（亿元），占比按当日上市总份额计算。2025-12-31 的 H0 是后续 H0固定基准的基数。</p>
     </section>
 
-    <section class="panel" id="calibration">
+    <section class="panel" id="calibration" hidden>
       <div class="panel-head">
         <div class="panel-title">
-          <div class="kicker">08 / 季报校准</div>
           <h2>季报校准</h2>
           <p class="sub">季度报告公布后，用「期末基金份额总额」作为季末官方口径；同时把与交易所上市份额的差记录下来。</p>
         </div>
@@ -422,10 +464,10 @@
       <p class="footnote">季报总份额用于季末上限与披露检查，日度序列保留交易所上市份额。差异率 =（季报基金总份额 − 日度上市份额）/ 日度上市份额。</p>
     </section>
 
-    <section class="panel" id="constraints">
+    <section class="panel" id="constraints" hidden>
       <div class="panel-head">
         <div class="panel-title">
-          <div class="kicker">09 / 情景推算 · 非实际持仓</div>
+          <div class="kicker">情景推算 · 非实际持仓</div>
           <h2>持仓假设与 20% 约束</h2>
           <p class="sub">NIFD 2026H1 的 14 只样本（含 510230 金融ETF）。上限不是点估计，只能用来排除不可能的全流量归属。</p>
         </div>
@@ -454,35 +496,58 @@
       </div>
     </section>
 
-    <section class="panel method" id="method">
+    <section class="panel method" id="method" hidden>
       <div class="panel-head">
         <div class="panel-title">
-          <div class="kicker">10 / 计算口径</div>
-          <h2>口径、局限与数据来源</h2>
+          <h2>指标说明与使用边界</h2>
         </div>
       </div>
-      <details class="lab"><summary>份额折算、除权和分红记录</summary><div id="actionAudit"></div></details>
+      <details class="definition">
+        <summary>上市份额与折算</summary>
+        <ul class="method-list">
+          <li><b>可比序列</b> 宽基以 2025 年末为单位基准，复盘早于该日时以截止日为准。份额按登记日、价格按除权日分别换算。原始份额合计保留不同面值，不能直接衡量资金。含息指数以 2023 年末为 100，按各 ETF 除息日收盘再投资，不计税费。披露快照与季报校准沿用当时原始单位。</li>
+          <li><b>日度上市份额</b> = H-Jett/etf-radar 的交易所每日份额；H-Jett 深市份额滞后期用深交所 fund_jjgm 官方逐日接口补齐。区间：<span id="methodRange">—</span>。</li>
+        </ul>
+      </details>
+      <details class="definition" id="marginMethod">
+        <summary>两融余额与宽基对照</summary>
+        <ul class="method-list">
+          <li><b>两融余额</b> 取<a href="https://data.eastmoney.com/rzrq/" target="_blank" rel="noreferrer">东方财富融资融券汇总</a>中沪、深、京三市融资余额与融券余额之和，三市均有记录才计入。历史复盘保守地只使用所选日期前一交易日及更早的数据，无法还原当时的精确发布时间或修订版本。融券余额也受价格影响。融资交易可能包含 ETF，不能直接和申赎额相加。</li>
+          <li><b>宽基对照</b> 按窗口首期之前的交易日为共同基期，比较所选余额与宽基可比份额的累计变化率。60 日相关系数取三市最近完整日及此前 59 日的两融余额日增减和宽基可比份额日增减，按 Pearson 方法计算，缺数据时留空。两者的同向或背离仅描述同期变化，无法确认持有人或预测涨跌。</li>
+        </ul>
+      </details>
+      <details class="definition">
+        <summary>净申赎、折溢价与放量</summary>
+        <ul class="method-list">
+          <li><b>每日监测</b> 可按历史交易日截止，最长滚动 60 日。22 只宽基和 7 只半导体分别统计，均包括所有持有人。对照指数只作市场参照。份额变动可能受折算、转托管等影响。</li>
+          <li><b>净申赎估算</b> 逐只计算相邻交易日上市份额之差 × 当日单位净值，再求和。折算日先将昨日份额乘以新旧比例。默认按金额绝对值剔除最多三只，金额相同按代码升序。区间剔除按全期正净额固定名单，属于事后敏感性分析。缺少组成数据的合计显示待补。二级市场转手不直接改变份额，实物申赎不能视为等额现金买卖。</li>
+          <li><b>收盘折溢价</b> = 收盘价 / 单位净值 − 1，正为溢价，负为折价。放量倍数按成交额与此前 20 日平均成交额计算，任一日缺数时不作放量判断。</li>
+        </ul>
+      </details>
+      <details class="definition">
+        <summary>汇金披露与 H0 固定基准</summary>
+        <ul class="method-list">
+          <li><b>H0</b> = 2025 年报「上市基金前十名持有人」中的汇金系账户（汇金投资、汇金资管及汇金资管专户）合计。22 只宽基 H0 = <span data-meta="h0Total">—</span> 亿份，约占 2025 年末上市总份额的 <span data-meta="h0Ratio">—</span>%。</li>
+          <li><b>H0 固定基准市值</b> = Σ H0<sub>i</sub> × 换算至 2025 年末单位的收盘价<sub>i</sub>。这是「不交易、只随价格」的基准，<b>不是实际持仓</b>；用于展示整个窗口内的价格与规模参照。</li>
+          <li><b>为什么没有 2026 年点估计</b>：2026-05-01 起的基金定期报告新规不再要求披露前十大持有人姓名；只有单一投资者≥20%时仍会披露相关信息。2026 年的真实持仓没有公开点名数据。</li>
+        </ul>
+      </details>
+      <details class="definition">
+        <summary>季报校准与持仓上限</summary>
+        <ul class="method-list">
+          <li><b>季报校准</b> = 季报「期末基金份额总额」与同日上市份额的差。季报是基金总份额（含场外），日度为交易所上市份额；差异主要是 510310 的场外份额。季末的官方口径用季报，日常走势用上市份额。</li>
+          <li><b>20% 上限</b> = Σ min(H0<sub>i</sub>, n<sub>i</sub>×20%×S<sub>季报,i</sub>)，n 为 2025 年报前十大可见的汇金账户数。上限只在季末有效；S≥阈值时才能形成约束。</li>
+        </ul>
+      </details>
+      <p class="caveat">公开份额和申赎数据无法确认交易账户，也不能用来推算汇金每日持仓。</p>
+    </section>
+
+    <section class="panel method" id="sources" hidden>
+      <h2>数据来源与更新</h2>
       <div class="method-grid">
         <div>
-          <h3>计算口径</h3>
-          <ol class="method-list">
-            <li><b>可比序列</b> 宽基以 2025 年末为单位基准，复盘早于该日时以截止日为准。份额按登记日、价格按除权日分别换算。原始份额合计保留不同面值，不能直接衡量资金。含息指数以 2023 年末为 100，按各 ETF 除息日收盘再投资，不计税费。披露快照与季报校准沿用当时原始单位。</li>
-            <li id="marginMethod"><b>两融余额</b> 取<a href="https://data.eastmoney.com/rzrq/" target="_blank" rel="noreferrer">东方财富融资融券汇总</a>中沪、深、京三市融资余额与融券余额之和，三市均有记录才计入。历史复盘保守地只使用所选日期前一交易日及更早的数据，无法还原当时的精确发布时间或修订版本。融券余额也受价格影响。融资交易可能包含 ETF，不能直接和申赎额相加。</li>
-            <li><b>宽基对照</b> 按窗口首期之前的交易日为共同基期，比较所选余额与宽基可比份额的累计变化率。60 日相关系数取三市最近完整日及此前 59 日的两融余额日增减和宽基可比份额日增减，按 Pearson 方法计算，缺数据时留空。两者的同向或背离仅描述同期变化，无法确认持有人或预测涨跌。</li>
-            <li><b>每日监测</b> 可按历史交易日截止，最长滚动 60 日。22 只宽基和 7 只半导体分别统计，均包括所有持有人。对照指数只作市场参照。份额变动可能受折算、转托管等影响。</li>
-            <li><b>净申赎估算</b> 逐只计算相邻交易日上市份额之差 × 当日单位净值，再求和。折算日先将昨日份额乘以新旧比例。默认按金额绝对值剔除最多三只，金额相同按代码升序。区间剔除按全期正净额固定名单，属于事后敏感性分析。缺少组成数据的合计显示待补。二级市场转手不直接改变份额，实物申赎不能视为等额现金买卖。</li>
-            <li><b>收盘折溢价</b> = 收盘价 / 单位净值 − 1，正为溢价，负为折价。放量倍数按成交额与此前 20 日平均成交额计算，任一日缺数时不作放量判断。</li>
-            <li><b>H0</b> = 2025 年报「上市基金前十名持有人」中的汇金系账户（汇金投资、汇金资管及汇金资管专户）合计。22 只宽基 H0 = <span data-meta="h0Total">—</span> 亿份，约占 2025 年末上市总份额的 <span data-meta="h0Ratio">—</span>%。</li>
-            <li><b>H0 固定基准市值</b> = Σ H0<sub>i</sub> × 换算至 2025 年末单位的收盘价<sub>i</sub>。这是「不交易、只随价格」的基准，<b>不是实际持仓</b>；用于展示整个窗口内的价格与规模参照。</li>
-            <li><b>日度上市份额</b> = H-Jett/etf-radar 的交易所每日份额；H-Jett 深市份额滞后期用深交所 fund_jjgm 官方逐日接口补齐。区间：<span id="methodRange">—</span>。</li>
-            <li><b>季报校准</b> = 季报「期末基金份额总额」与同日上市份额的差。季报是基金总份额（含场外），日度为交易所上市份额；差异主要是 510310 的场外份额。季末的官方口径用季报，日常走势用上市份额。</li>
-            <li><b>20% 上限</b> = Σ min(H0<sub>i</sub>, n<sub>i</sub>×20%×S<sub>季报,i</sub>)，n 为 2025 年报前十大可见的汇金账户数。上限只在季末有效；S≥阈值时才能形成约束。</li>
-            <li><b>为什么没有 2026 年点估计</b>：2026-05-01 起的基金定期报告新规不再要求披露前十大持有人姓名；只有单一投资者≥20%时仍会披露相关信息。2026 年的真实持仓没有公开点名数据。</li>
-          </ol>
-        </div>
-        <div>
-          <h3>数据来源</h3>
           <ul class="source-list">
+            <li><a href="https://data.eastmoney.com/rzrq/" target="_blank" rel="noreferrer">东方财富融资融券汇总</a>提供沪深京三市余额及融资买入、偿还额。</li>
             <li><a href="https://fundf10.eastmoney.com/jjjz_588080.html" target="_blank" rel="noreferrer">天天基金历史净值</a>提供单位净值，东方财富日线提供未复权收盘价、指数及成交额。半导体样本份额直接取自沪深交易所。</li>
             <li><a href="https://github.com/H-Jett/etf-radar" target="_blank" rel="noreferrer">H-Jett/etf-radar</a>：每日 ETF 份额/价格序列、2025 年报持有人 H0 快照。</li>
             <li><a href="https://fund.szse.cn/" target="_blank" rel="noreferrer">深交所基金规模</a>（fund_jjgm） / <a href="https://www.sse.com.cn/" target="_blank" rel="noreferrer">上交所 ETF 规模</a> / <a href="https://quote.eastmoney.com/" target="_blank" rel="noreferrer">东方财富日K</a>：补齐 H-Jett 滞后的深市份额及最新收盘价，重叠日已核对。</li>
@@ -490,17 +555,25 @@
             <li><a href="http://www.nifd.cn/Uploads/SeriesReport/4836a94b-35cf-4a74-9119-1d0ad7ca2909.pdf" target="_blank" rel="noreferrer">NIFD 2026年上半年股票市场分析报告</a>：14 只约束样本与 20% 上限法。</li>
             <li>2025 年报 / 2026 季报 / 中报公告原文（第一名持有人、单一投资者≥20%披露）。</li>
           </ul>
+        </div>
+        <div>
           <div class="update-box">
             <h3>更新方式</h3>
             <p>北京时间周一至周五 09:35 补查两融，每晚 22:13 更新全部数据。实际披露与任务执行时间可能延后。</p>
-            <p>数据是静态 JSON，无服务器、无 SQLite。新增行情或季报后运行：</p>
+            <p>最后构建于 <span id="buildStamp">—</span></p>
+            <details class="lab"><summary>本地更新命令</summary>
             <pre><code>npm run refresh
 npm run build</code></pre>
-            <p>把 <code>data/source/</code> 与 <code>docs/data/</code> 提交，GitHub Pages 自动部署。最后构建：<span id="buildStamp">—</span></p>
+            </details>
           </div>
         </div>
       </div>
-      <div class="caveat"><strong>边界声明</strong>：本页只把公开数据能确定的部分说清楚：总份额、H0 固定基准、季报差额和 20% 上限。不能从这些数据推出「汇金今天实际持有多少」。任何单点「国家队持仓」数字若无原始披露，均不应写成本页的结论。</div>
+    </section>
+
+    <section class="panel lab" id="actions" hidden>
+      <h2>份额折算、除权和分红记录</h2>
+      <p class="sub">只展示复盘日期及之前已生效的记录。份额生效日和价格除权日可能不同。</p>
+      <div id="actionAudit"></div>
     </section>
 
   </main>
@@ -508,7 +581,7 @@ npm run build</code></pre>
   <footer class="site-footer">
     <div class="wrap footer-inner">
       <div><strong>国家队宽基ETF · 持仓基准观察</strong><span>公开数据 · 可复核 · 纯静态</span></div>
-      <div class="footer-note">非投资建议 · H0固定基准不是实际持仓</div>
+      <div class="footer-note"><a href="#sources">数据来源</a> · <a href="#method">计算口径</a>　公开数据无法识别买卖主体 · 非投资建议</div>
     </div>
   </footer>
 
@@ -560,6 +633,6 @@ npm run build</code></pre>
 
   <div id="loadError" class="load-error" hidden></div>
   <noscript><div class="noscript">此页需要 JavaScript 读取静态 JSON 数据。</div></noscript>
-  <script type="module" src="./assets/app.js?v=20261226-7"></script>
+  <script type="module" src="./assets/app.js?v=20261226-8"></script>
 </body>
 </html>

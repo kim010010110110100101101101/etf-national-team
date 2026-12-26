@@ -1,7 +1,8 @@
 import { exclude, risk } from './finance.js?v=20261226-6';
-import { renderResearch } from './research.js?v=20261226-6';
+import { renderResearch } from './research.js?v=20261226-8';
+import { saveDashboardURL } from './navigation.js?v=20261226-8';
 // Separate from the long-term H0 view. All comparisons use a common trading date.
-export function initMonitor(raw, { $, $$, fnum, signed, deltaClass, selectAsOf }) {
+export function initMonitor(raw, { $, $$, fnum, signed, deltaClass, selectAsOf, views }) {
   let data, view, list;
   const dateInput = $('monitorDay'), benchmark = $('compareIndex'), sort = $('tradeSort');
   const money = v => v == null ? '待补' : signed(v, 2);
@@ -67,16 +68,16 @@ export function initMonitor(raw, { $, $$, fnum, signed, deltaClass, selectAsOf }
     warning.textContent = issues.join('，') + '。缺失项不按零计算。';
     $('flowStats').innerHTML =
       card('当日净申赎估算', money(d.flow), '亿元', '上市份额 ' + signed(units(d.delta), 3) + ' 亿份') +
-      card('份额增加 / 持平 / 减少', breadth(d), '只',
+      card('份额增 / 平 / 减', breadth(d), '只',
         d.top == null ? '数据待补' : d.top.length ? '剔除 ' + d.top.join(' · ') : '无符合条件的基金') +
       card('剔除后当日净额', money(d.residual), '亿元',
         d.top == null ? '数据待补' : '其余 ' + (count - d.top.length) + ' 只 ' + signed(units(d.residualDelta), 3) + ' 亿份') +
       card('异常放量 · ≥ ' + data.unusualRatio + ' 倍', missing === count ? '待补' : hot.length, '只',
         hot.length ? hot.map(r => r.code).join(' · ') : '相对此前 20 日均额');
-    $('tradeTitle').textContent = sampleName() + '交易明细 · ' + selected;
   }
 
   function renderTrades() {
+    $('tradeTitle').textContent = sampleName() + '交易明细 · ' + selected;
     const d = point();
     const key = sort.value === 'redemptions' ? 'flow' : sort.value;
     const direction = ['premium', 'redemptions'].includes(sort.value) ? 1 : -1;
@@ -88,7 +89,7 @@ export function initMonitor(raw, { $, $$, fnum, signed, deltaClass, selectAsOf }
       const rank = d.top?.indexOf(r.code) ?? -1;
       const badge = rank < 0 ? '' : '<span class="tag tag-pending">剔除 ' + (rank + 1) + '</span>';
       const vol = r.ratio == null ? '—' : (r.unusual ? '<span class="tag tag-warn">放量</span> ' : '') + fnum(r.ratio, 2) + '×';
-      const cols = [color(units(r.delta), 3), color(r.flow), color(r.rate, 2, '%'), color(r.pricePct, 2, '%'), color(r.premium, 3, '%'),
+      const cols = [color(r.flow), color(units(r.delta), 3), color(r.rate, 2, '%'), color(r.pricePct, 2, '%'), color(r.premium, 3, '%'),
         fnum(r.turnover, 2), vol, fnum(r.close, 3), fnum(r.nav, 4), fnum(units(r.shares), 3)];
       return '<tr data-code="' + r.code + '"><td><b>' + sample().names[r.code] + '</b><div class="etf-code">' +
         r.code + ' ' + badge + '</div></td>' + cols.map(s => '<td class="num">' + s + '</td>').join('') + '</tr>';
@@ -161,30 +162,33 @@ export function initMonitor(raw, { $, $$, fnum, signed, deltaClass, selectAsOf }
     plot.onclick = ev => { const i = near(ev); if (i) selectDate(labels[i]); };
     $('compareNote').textContent = '相对 ' + labels[0] + ' 的累计变化 · ' +
       (values.length < 2 * labels.length ? '缺数处留空。' : '') +
-      (choice.codes ? '仅本图筛选 ' + choice.codes.join('、') + '。' : '指数仅作市场参照。') + '点击日期查看当日明细。';
+      (choice.codes ? '仅本图筛选 ' + choice.codes.join('、') + '。' : '指数仅作市场参照。') + '点选交易日切换复盘日期。';
   }
 
   function render() {
+    const page = document.documentElement.dataset.view;
     const window = sample().days.slice(-span);
     list = exclude(window, method.value);
     $('latestDay').disabled = selected === dates.at(-1);
     const adjustedDate = invalidDate && new URLSearchParams(location.search).get('date') === requested;
-    $('replayInfo').hidden = !adjustedDate && selected === dates.at(-1) && list.length === span;
-    $('replayInfo').textContent = (adjustedDate ? '链接日期无交易记录，已对齐至可用日期。' : '') + '全页复盘截至 ' + selected + ' · ' +
-      (list.length < span ? '可用历史仅 ' + list.length + ' 日。' : '') +
-      '按当日收盘及已公布报告计算，使用现有修订数据和固定样本，无法还原历史版本。';
-    $('sensitivity').textContent = list.length + ' 日剔除后（亿元）　' +
-      ['双向金额','正金额','正份额','全期固定'].map((label,i) =>
-        label + ' ' + money(total(exclude(window, ['absolute','positive','shares','fixed'][i]).map(d => d.residual)))
-      ).join('　');
-    renderResearch(view.t, scope, sample().names, span, { $, fnum, signed, deltaClass, risk });
+    $('replayInfo').hidden = !adjustedDate && selected === dates.at(-1);
+    $('replayInfo').textContent = (adjustedDate ? '链接日期无交易记录，已对齐至可用日期。' : '') +
+      (list.length < span && !$('spanTabs').hidden ? '可用历史仅 ' + list.length + ' 日。' : '') +
+      '复盘截至 ' + selected + '，仅计已公布报告。行情使用现有修订数据。';
 
     for (const b of $$('#scopeTabs button')) b.setAttribute('aria-pressed', String(b.dataset.scope === scope));
     for (const b of $$('#spanTabs button')) b.setAttribute('aria-pressed', String(+b.dataset.span === span));
     dateInput.value = selected;
+    if (Object.hasOwn(views,page)) return views[page]();
+    if (page === 'trade') return renderTrades();
+    renderResearch(view.t, sample().names, span, { $, fnum, signed, deltaClass, risk, page });
+    if (page !== 'monitor') return;
+    $('sensitivity').textContent = list.length + ' 日剔除后（亿元）　' +
+      ['双向金额','正金额','正份额','全期固定'].map((label,i) =>
+        label + ' ' + money(total(exclude(window, ['absolute','positive','shares','fixed'][i]).map(d => d.residual)))
+      ).join('　');
     renderStats();
     renderDays();
-    renderTrades();
     drawComparison();
     const row = $('flowDays').querySelector('.is-latest');
     const wrap = $('flowDays').closest('.table-wrap');
@@ -201,7 +205,7 @@ export function initMonitor(raw, { $, $$, fnum, signed, deltaClass, selectAsOf }
     else u.searchParams.delete('group');
     if (selected === dates.at(-1)) u.searchParams.delete('date');
     else u.searchParams.set('date', selected);
-    try { history.replaceState(null, '', u); } catch { /* local file */ }
+    saveDashboardURL(u);
     render();
   }
   function selectDate(d) {
@@ -241,6 +245,9 @@ export function initMonitor(raw, { $, $$, fnum, signed, deltaClass, selectAsOf }
   refreshView();
   setBenchmarks();
   benchmark.selectedIndex = Math.max(0, options.findIndex(g => g.codes && g.index.code === params.get('group')));
-  render();
   new ResizeObserver(drawComparison).observe($('comparePlot'));
+  new ResizeObserver(() => {
+    if (!$('research').hidden) $('bubbleSpan').onchange?.();
+  }).observe($('bubblePlot'));
+  return render;
 }

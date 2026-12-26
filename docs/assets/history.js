@@ -1,5 +1,5 @@
 import { tape, monitorAt } from './finance.js?v=20261226-6';
-import { marginHistory } from './margin.js?v=20261226-7';
+import { marginHistory } from './margin.js?v=20261226-8';
 const r1 = (x) => Math.round(x * 10) / 10;
 const r2 = (x) => Math.round(x * 100) / 100;
 const r4 = (x) => Math.round(x * 10000) / 10000;

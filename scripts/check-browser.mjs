@@ -50,6 +50,19 @@ async function click(selector) {
 }
 
 
+async function navigate(id) {
+  const link = 'a[href="#' + id + '"]';
+  const primary = await evaluate("!!document.querySelector('.top-nav " + link + "')");
+  const selector = (primary ? '.top-nav ' : '.sub-nav:not([hidden]) ') + link;
+  await click(selector);
+  await waitFor("document.documentElement.dataset.view === '" + id + "'");
+  assert(await evaluate(`document.querySelector('#${id}').offsetHeight > 0 &&
+    document.querySelectorAll('main > section:not([hidden])').length === ${id === 'trend' ? 2 : 1} &&
+    document.querySelectorAll('.top-nav [aria-current="page"]').length === 1 &&
+    document.querySelector('.sub-nav:not([hidden]) [aria-current="page"]').hash === '#${id}'`),
+    'active view and navigation: ' + id);
+}
+
 async function canvasHash(selector) {
   const sel = JSON.stringify(selector);
   return evaluate("(() => { const c = document.querySelector(" + sel + "); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let h = 2166136261; for (let i = 0; i < d.length; i += 97) h = Math.imul(h ^ d[i], 16777619); return h >>> 0; })()");
@@ -72,18 +85,14 @@ try {
   await send('Runtime.enable');
   await send('Page.enable');
   await waitFor("document.documentElement.dataset.ready === 'true'");
+  assert(await evaluate("document.querySelectorAll('main > section:not([hidden])').length === 2 && !document.querySelector('#eventTable table') && !document.querySelector('#tradeRows tr')"), 'home renders the two main charts and defers research and trades');
   const base = await evaluate(`({
     ready: document.documentElement.dataset.ready, asOf: document.documentElement.dataset.asOf,
     freq: window.__APP_STATE__.freq, metric: window.__APP_STATE__.metric, chartType: window.__APP_STATE__.chartType,
     title: document.getElementById('chartTitle').textContent,
     chartValue: document.getElementById('chartValue').textContent,
     chartValueUnit: document.getElementById('chartValueUnit').textContent,
-    periodRows: document.querySelectorAll('#periodBody tr').length,
     windowLabel: document.getElementById('windowLabel').textContent,
-    etfRows: document.querySelectorAll('#etfBody tr').length,
-    calRows: document.querySelectorAll('#calibrationBody tr').length,
-    snapshotCards: document.querySelectorAll('#snapshotGrid .snap-card').length,
-    constraintRows: document.querySelectorAll('#constraintBody tr').length,
     canvas: { w: document.getElementById('trendChart').width, h: document.getElementById('trendChart').height }
   })`);
   const exp = await evaluate(`(() => {
@@ -113,23 +122,51 @@ try {
   await click('#marginSummary');
   await click('#marginMode [data-mode=level]');
   await click('#marginTabs [data-freq=day]');
+  await navigate('monitor');
+  await navigate('trade');
   assert(await evaluate("document.querySelectorAll('#tradeRows tr').length") === 22, '22 funds on the monitor');
   await click('#scopeTabs [data-scope=chips]');
   assert(await evaluate("document.querySelectorAll('#tradeRows tr').length") === 7, '7 chip funds');
+  await navigate('monitor');
   await click('#spanTabs [data-span="60"]');
   assert(await evaluate("document.querySelectorAll('#flowDays tr').length") === 60, '60 flow days');
   const priorDate = await evaluate('window.__APP_STATE__.data.monitor.chips.days.at(-2).date');
   await click('#flowDays tr:nth-child(2) button');
+  await navigate('trade');
   assert(await evaluate("document.getElementById('tradeTitle').innerText.includes(" + JSON.stringify(priorDate) + ")"), 'day switching updates trades');
   assert(await evaluate("window.__APP_STATE__.data.meta.asOf === document.getElementById('monitorDay').value && window.__APP_STATE__.data.windows.month.end === document.getElementById('monitorDay').value"), 'as-of date also drives trend');
   await click('#scopeTabs [data-scope=broad]');
   await click('#latestDay');
+  await navigate('monitor');
+  await navigate('research');
   assert(await evaluate("document.querySelectorAll('#periodSummary tbody tr').length === 2 && document.querySelectorAll('#rateTable tbody tr').length === 4"), 'two baskets and four rate horizons');
+  await navigate('alarms');
+  await navigate('peers');
+  await navigate('exposure');
+  await navigate('events');
   assert(await evaluate("document.querySelectorAll('#eventTable tbody tr').length === 4 && document.querySelectorAll('#exposureTable tbody tr').length === 5"), 'study and exposure rows');
   await evaluate("(() => { const s=document.getElementById('monitorDay'); s.value='2026-03-30'; s.dispatchEvent(new Event('change')); })()");
+  await navigate('trend');
   assert(await evaluate("document.querySelector('#marginAsOf').textContent.includes('2026-03-27') && document.querySelector('#marginStatus').textContent.includes('前一交易日')"), 'Monday replay stops at prior Friday margin balances');
+  await navigate('snapshots');
+  await navigate('constraints');
   assert(await evaluate("document.querySelector('#metricSelect option[value=v]').disabled && document.querySelectorAll('#snapshotGrid .snap-card').length === 3 && !document.querySelector('#constraintBody tr')"), 'hide unpublished H0 and constraints');
   await click('#latestDay');
+  await navigate('snapshots');
+  base.snapshotCards = await evaluate("document.querySelectorAll('#snapshotGrid .snap-card').length");
+  await navigate('calibration');
+  base.calRows = await evaluate("document.querySelectorAll('#calibrationBody tr').length");
+  await navigate('constraints');
+  base.constraintRows = await evaluate("document.querySelectorAll('#constraintBody tr').length");
+  await navigate('method');
+  await navigate('sources');
+  await navigate('actions');
+  await navigate('trend');
+  await navigate('periods');
+  base.periodRows = await evaluate("document.querySelectorAll('#periodBody tr').length");
+  await navigate('etfs');
+  base.etfRows = await evaluate("document.querySelectorAll('#etfBody tr').length");
+  await navigate('trend');
   console.log(base);
   assert(base.ready === 'true', 'app ready');
   assert(base.freq === 'month' && base.metric === 's' && base.chartType === 'line', 'initial state month/share/line');
@@ -181,16 +218,19 @@ try {
   assert(lineHash !== barHash, 'bar mode re-renders the canvas');
 
   await click('#freqTabs button[data-freq="week"]');
+  await navigate('periods');
   const week = await evaluate(`({freq: window.__APP_STATE__.freq, rows: document.querySelectorAll('#periodBody tr').length, window: document.getElementById('windowLabel').textContent, title: document.getElementById('chartTitle').textContent})`);
   console.log(week);
   assert(week.freq === 'week' && week.rows === w.week.count && /最近1年/.test(week.window), 'week switch -> weekly rows');
-  await click('#freqTabs button[data-freq="month"]');
+  await click('#periodFreq button[data-freq="month"]');
   assert(await evaluate("document.querySelectorAll('#periodBody tr').length") === w.month.count, 'month switch -> monthly rows');
-  await click('#freqTabs button[data-freq="quarter"]');
+  await click('#periodFreq button[data-freq="quarter"]');
   const quarter = await evaluate(`({freq: window.__APP_STATE__.freq, rows: document.querySelectorAll('#periodBody tr').length, cal: document.querySelectorAll('#periodBody .tag-ok').length, pending: document.querySelectorAll('#periodBody .tag-pending').length})`);
   console.log(quarter);
   assert(quarter.freq === 'quarter' && quarter.rows === w.quarter.count, 'quarter switch -> quarterly rows');
   assert(quarter.cal + quarter.pending === w.quarter.count && quarter.pending === exp.pending, 'calibrated and pending quarters');
+  await navigate('trend');
+  assert(await evaluate("document.querySelector('#freqTabs [aria-pressed=true]').dataset.freq === 'quarter'"), 'period table frequency carries over to the main chart');
   await evaluate("(() => { const s=document.getElementById('metricSelect'); s.value='s'; s.dispatchEvent(new Event('change',{bubbles:true})); return true; })()");
   await sleep(120);
   const sValue = await evaluate("document.getElementById('chartTitle').textContent + '|' + document.getElementById('chartValue').textContent + '|' + document.getElementById('chartValueUnit').textContent");
@@ -207,6 +247,7 @@ try {
   })()`);
   console.log(vHover);
   assert(vHover.includes('H0基准市值') && !vHover.includes('上市份额'), 'H0 tooltip shows only the selected H0 metric');
+  await navigate('etfs');
   await evaluate("(() => { const e=document.getElementById('etfSearch'); e.value='510300'; e.dispatchEvent(new Event('input',{bubbles:true})); return true; })()");
   assert(await evaluate("document.querySelectorAll('#etfBody tr[data-code]').length") === 1, 'ETF search -> 1 result');
   await evaluate("(() => { const e=document.getElementById('etfSearch'); e.value=''; e.dispatchEvent(new Event('input',{bubbles:true})); return true; })()");
@@ -259,10 +300,26 @@ try {
   await send('Page.navigate', { url: reloadUrl.href });
   await sleep(200);
   await waitFor("window.__APP_STATE__ && window.__APP_STATE__.chartType === 'bar' && document.getElementById('chartTitle').textContent.startsWith('上市份额')");
+  await navigate('periods');
   const reloaded = await evaluate(`({type: window.__APP_STATE__.chartType, metric: window.__APP_STATE__.metric, barPressed: document.querySelector('#chartTypeTabs [data-chart=bar]').getAttribute('aria-pressed'), rows: document.querySelectorAll('#periodBody tr').length})`);
   console.log(reloaded);
   assert(reloaded.type === 'bar' && reloaded.metric === 's' && reloaded.barPressed === 'true' && reloaded.rows === w.day.count, 'URL query restores chart type and metric');
+  await navigate('trend');
   assert(await evaluate("document.querySelector('#marginTabs [aria-pressed=true]').dataset.freq === 'week' && document.querySelector('#marginMetric').value === 'lending' && !!document.querySelector('#marginPlot path.wide')"), 'URL restores independent margin settings');
+  await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 720, deviceScaleFactor: 1, mobile: true });
+  await sleep(250);
+  assert(await evaluate("document.querySelector('.top-nav').offsetHeight > 0 && document.documentElement.scrollWidth <= innerWidth"), 'mobile navigation remains available');
+  await click('.margin-foot a');
+  await waitFor("document.getElementById('marginMethod').open && document.documentElement.dataset.view === 'method'");
+  await navigate('monitor');
+  await navigate('trade');
+  await click('#scopeTabs [data-scope=chips]');
+  await evaluate('history.back()');
+  await waitFor("document.documentElement.dataset.view === 'monitor'");
+  assert(await evaluate("location.search.includes('scope=chips') && document.querySelector('#scopeTabs [aria-pressed=true]').dataset.scope === 'chips'"), 'browser back keeps filter and URL in sync');
+  await evaluate('history.forward()');
+  await waitFor("document.documentElement.dataset.view === 'trade'");
+  assert(await evaluate("document.querySelectorAll('#tradeRows tr').length === 7 && document.documentElement.scrollWidth <= innerWidth"), 'browser forward shows current mobile sample');
   assert(runtimeErrors.length === 0, 'no runtime exceptions: ' + runtimeErrors.slice(0,3).join(' || '));
   ok = true;
 } catch (err) {
