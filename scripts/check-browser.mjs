@@ -98,9 +98,17 @@ try {
   assert(await evaluate("document.querySelectorAll('#tradeRows tr').length") === 7, '7 chip funds');
   await click('#spanTabs [data-span="60"]');
   assert(await evaluate("document.querySelectorAll('#flowDays tr').length") === 60, '60 flow days');
+  const priorDate = await evaluate('window.__APP_STATE__.data.monitor.chips.days.at(-2).date');
   await click('#flowDays tr:nth-child(2) button');
-  assert(await evaluate("document.getElementById('tradeTitle').innerText.includes(window.__APP_STATE__.data.monitor.chips.days.at(-2).date)"), 'day switching updates trades');
+  assert(await evaluate("document.getElementById('tradeTitle').innerText.includes(" + JSON.stringify(priorDate) + ")"), 'day switching updates trades');
+  assert(await evaluate("window.__APP_STATE__.data.meta.asOf === document.getElementById('monitorDay').value && window.__APP_STATE__.data.windows.month.end === document.getElementById('monitorDay').value"), 'as-of date also drives trend');
   await click('#scopeTabs [data-scope=broad]');
+  await click('#latestDay');
+  assert(await evaluate("document.querySelectorAll('#periodSummary tbody tr').length === 2 && document.querySelectorAll('#rateTable tbody tr').length === 4"), 'two baskets and four rate horizons');
+  assert(await evaluate("document.querySelectorAll('#eventTable tbody tr').length === 4 && document.querySelectorAll('#exposureTable tbody tr').length === 5"), 'study and exposure rows');
+  await evaluate("(() => { const s=document.getElementById('monitorDay'); s.value='2026-03-30'; s.dispatchEvent(new Event('change')); })()");
+  assert(await evaluate("document.querySelector('#metricSelect option[value=v]').disabled && document.querySelectorAll('#snapshotGrid .snap-card').length === 3 && !document.querySelector('#constraintBody tr')"), 'hide unpublished H0 and constraints');
+  await click('#latestDay');
   console.log(base);
   assert(base.ready === 'true', 'app ready');
   assert(base.freq === 'month' && base.metric === 's' && base.chartType === 'line', 'initial state month/share/line');

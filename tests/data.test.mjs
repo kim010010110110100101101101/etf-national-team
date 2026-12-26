@@ -48,7 +48,9 @@ test('aggregate H0 fixed value and market weight reconcile', () => {
   const meta = index.meta;
   assert.equal(meta.h0Total.toFixed(2), '3747.89');
   const rawSum = fn => sourceEtfs.reduce((sum, e) => sum + fn(e), 0) / 1e8;
-  assert.equal(meta.h0Value, Math.round(rawSum(e => e.h0 * sourceDaily.prices[e.code].at(-1)) * 10) / 10);
+  const currentUnits = e => index.archive.actions.splits.filter(x => x.code === e.code &&
+    x.ex > meta.h0AsOf && x.ex <= meta.asOf).reduce((n,x) => n*x.factor,e.h0);
+  assert.equal(meta.h0Value, Math.round(rawSum(e => currentUnits(e) * sourceDaily.prices[e.code].at(-1)) * 10) / 10);
   assert.equal(meta.listedShare, Math.round(rawSum(e => sourceDaily.shares[e.code].at(-1)) * 100) / 100);
   assert.ok(Math.abs(meta.h0RatioOfListed - 74) < 0.02);
   const sumH0 = index.etfs.reduce((a, e) => a + e.h0, 0);
@@ -61,7 +63,7 @@ test('aggregate H0 fixed value and market weight reconcile', () => {
   assert.ok(index.etfs.every((e, i, a) => i === 0 || a[i-1].h0Value >= e.h0Value));
 });
 
-test('periods are monotonic and deltas use raw values', () => {
+test('periods reconcile to raw and separately converted shares and prices', () => {
   for (const f of ['day', 'week', 'month', 'quarter']) {
     const pts = index.periods[f];
     assert.ok(pts.every((p, i) => i === 0 || p.t > pts[i - 1].t));
@@ -69,8 +71,14 @@ test('periods are monotonic and deltas use raw values', () => {
     for (let i = 1; i < pts.length; i++) {
       const a = sourceDaily.dates.indexOf(pts[i-1].t), b = sourceDaily.dates.indexOf(pts[i].t);
       const ds = sourceEtfs.reduce((t, e) => t + sourceDaily.shares[e.code][b] - sourceDaily.shares[e.code][a], 0);
-      const dv = sourceEtfs.reduce((t, e) => t + e.h0 * (sourceDaily.prices[e.code][b] - sourceDaily.prices[e.code][a]), 0);
-      assert.ok(Math.abs(pts[i].ds - ds / 1e8) <= 0.005000001);
+      const at = (i, key) => sourceEtfs.reduce((t,e) => {
+        const factor = index.archive.actions.splits.filter(x => x.code === e.code).reduce((f,x) =>
+          f * (sourceDaily.dates[i] < x[key] ? x.factor : 1) / (x[key] > '2025-12-31' ? x.factor : 1), 1);
+        return t + (key === 'date' ? sourceDaily.shares[e.code][i]*factor : e.h0*sourceDaily.prices[e.code][i]/factor);
+      },0);
+      const dv = at(b,'ex') - at(a,'ex');
+      assert.ok(Math.abs(pts[i].draw - ds / 1e8) <= 0.005000001);
+      assert.ok(Math.abs(pts[i].ds - (at(b,'date')-at(a,'date')) / 1e8) <= 0.005000001);
       assert.ok(Math.abs(pts[i].dv - dv / 1e8) <= 0.050000001);
     }
   }
@@ -78,7 +86,9 @@ test('periods are monotonic and deltas use raw values', () => {
 
 test('quarterly report calibration matches complete reports and pending periods', () => {
   const complete = index.calibrations.filter(r => r.status === 'calibrated');
-  assert.deepEqual(complete.map(r => r.reportDate), sourceReports.dates);
+  const available = sourceReports.dates.filter(d => sourceEtfs.every(({code}) =>
+    index.archive.research.reports[code]?.[d]?.quarter?.[0] <= index.meta.asOf));
+  assert.deepEqual(complete.map(r => r.reportDate), available);
   for (const p of index.periods.quarter) {
     const r = index.calibrations.find(r => r.quarter === p.l);
     assert.equal(r.status, p.cal ? 'calibrated' : 'pending');
@@ -123,7 +133,7 @@ test('all 22 per-ETF files exist and match the aggregate at latest date', () => 
     for (const freq of Object.keys(index.windows)) {
       assert.deepEqual(f.series[freq].map(r => r.t), index.periods[freq].map(r => r.t));
     }
-    sumS += f.series.day.at(-1).s;
+    sumS += f.series.day.at(-1).raw;
     sumV += f.series.day.at(-1).v;
   }
   assert.ok(Math.abs(sumS - index.meta.listedShare) <= 0.116);

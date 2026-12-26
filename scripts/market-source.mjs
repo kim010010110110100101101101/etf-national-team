@@ -73,7 +73,7 @@ export async function updateMarket({ daily, etfs, file, fetchJSON, fetchSseShare
   }
   for (const { code } of funds) {
     enqueue('NAV ' + code, async () => {
-      const start = firstNeeded(nav[code], 20);
+      const start = firstNeeded(nav[code], 19);
       // The service caps each page at 20 rows, even when a larger size is requested.
       for (let page = 1; page <= 4; page++) {
         const params = new URLSearchParams({ fundCode: code, pageIndex: page, pageSize: 20, startDate: start, endDate: end });
@@ -86,7 +86,7 @@ export async function updateMarket({ daily, etfs, file, fetchJSON, fetchSseShare
   }
   await mapLimit(work, 4, task => task());
   for (const [key, columns] of Object.entries({ shares, nav, amount, prices })) {
-    const start = key === 'amount' ? 0 : key === 'nav' ? 20 : 19;
+    const start = key === 'amount' ? 0 : 19;
     const missing = Object.values(columns).flatMap(a => a.slice(start)).filter(v => v == null).length;
     console.log('market', key, 'missing', missing);
   }

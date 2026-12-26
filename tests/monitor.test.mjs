@@ -1,13 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { buildMonitor, measure, summarize } from '../scripts/monitor.mjs';
+import { monitorAt, tape, measure, summarize } from '../scripts/monitor.mjs';
 
 const load = file => JSON.parse(fs.readFileSync(new URL('../' + file, import.meta.url), 'utf8'));
 const market = load('data/source/market.json');
 const daily = load('data/source/daily.json');
 const etfs = load('data/source/etfs.json').etfs;
-const { monitor } = load('docs/data/index.json');
+const { monitor, archive } = load('docs/data/index.json');
+function buildMonitor(daily, etfs, market) {
+  const raw = {...archive, daily, chips:market.chips, etfSrc:{etfs}};
+  return monitorAt(raw, tape(raw,daily.dates.length-1));
+}
 const approx = (a, b) => assert.ok(Number.isFinite(a) && Math.abs(a - b) < 1e-7, a + ' vs ' + b);
 const sum = values => values.reduce((a, b) => a + b, 0);
 const observation = { code: '510300', previous: 1e8, shares: 2e8, nav: 4, close: 3.96,
@@ -29,13 +33,14 @@ test('NAV in yuan, flow in 100m yuan, close premium and previous 20-day turnover
 test('exclude only positive share leaders, use code for ties, retain all redemptions', () => {
   const rows = [5, 4, 3, 3, -4, 0].map((delta, i) =>
     ({ code: String(i), shares: 100 + delta, delta, flow: i === 3 ? 20 : delta }));
-  const d = summarize(rows.toReversed());
+  const d = summarize(rows.toReversed(), 'shares');
+  assert.deepEqual(summarize(rows).top, ['3','0','1']);
   assert.deepEqual(d.top, ['0', '1', '2']);
   assert.deepEqual([d.up, d.flat, d.down], [4, 1, 1]);
   assert.equal(d.residualDelta, -1);
   assert.equal(d.residual, 16);
-  assert.equal(summarize(rows.slice(4)).residual, -4);
-  assert.deepEqual(summarize(rows.slice(3)).top, ['3']);
+  assert.equal(summarize(rows.slice(4),'shares').residual, -4);
+  assert.deepEqual(summarize(rows.slice(3),'shares').top, ['3']);
 });
 
 test('missing NAV or shares cannot silently become a zero flow', () => {
@@ -51,29 +56,33 @@ test('missing NAV or shares cannot silently become a zero flow', () => {
 test('rolling daily observations, indices, inputs and independent samples reconcile', () => {
   assert.deepEqual(monitor, buildMonitor(daily, etfs, market));
   assert.equal(monitor.baseDate, daily.dates.at(-61));
+  for (const [code,values] of Object.entries(market.amount)) values.forEach((value,i)=>{
+    if (value != null) assert.equal(archive.research.funds[code].amount.at(i-80),value);
+  });
   assert.equal(monitor.indices.length, 8);
   for (const i of monitor.indices) assert.equal(i.closes.length, 61);
   const combined = new Set([...Object.keys(monitor.broad.names), ...Object.keys(monitor.chips.names)]);
   assert.equal(combined.size, 29);
   for (const [set, n] of [[monitor.broad, 22], [monitor.chips, 7]]) {
     assert.deepEqual(set.days.map(d => d.date), daily.dates.slice(-60));
-    const last = { ...set.base };
+    const last = Object.fromEntries(Object.keys(set.base).map(code => [code,
+      (daily.shares[code] || archive.research.funds[code].shares).at(-61)]));
     for (const d of set.days) {
       assert.equal(d.rows.length, n);
       if (d.top) {
         assert.equal(d.up + d.flat + d.down, n);
         const top = d.rows.filter(x => d.top.includes(x.code));
-        assert.equal(d.delta - d.residualDelta, sum(top.map(x => x.delta)));
-        assert.equal(d.up, d.rows.filter(x => x.shares > last[x.code]).length);
+        approx(d.delta - d.residualDelta, sum(top.map(x => x.delta)));
+        assert.equal(d.up, d.rows.filter(x => x.delta > 0).length);
         if (d.flow != null) approx(d.flow - d.residual, sum(top.map(x => x.flow)));
       }
-      if (d.priced === n) approx(d.flow, sum(d.rows.map(x => (x.shares - last[x.code]) * x.nav)) / 1e8);
+      if (d.priced === n) approx(d.flow, sum(d.rows.map(x => (x.shares - last[x.code] * x.factor) * x.nav)) / 1e8);
       else assert.equal(d.flow, null);
       for (const r of d.rows) {
-        if (r.premium != null) approx(r.premium, 100 * (r.close - r.nav) / r.nav);
+        if (r.premium != null) approx(r.premium, 100 * (r.close / r.factor - r.nav) / r.nav);
         if (r.ratio != null) {
           const i = market.dates.indexOf(d.date);
-          const arr = market.amount[r.code];
+          const arr = archive.research.funds[r.code].amount.slice(-80);
           approx(r.ratio, arr[i] * 20 / sum(arr.slice(i - 20, i)));
         }
         last[r.code] = r.shares;

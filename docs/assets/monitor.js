@@ -1,10 +1,8 @@
+import { exclude, risk } from './finance.js?v=20261226-6';
+import { renderResearch } from './research.js?v=20261226-6';
 // Separate from the long-term H0 view. All comparisons use a common trading date.
-export function initMonitor(data, { $, $$, fnum, signed, deltaClass }) {
-  if (!data) {
-    $('monitorWarning').hidden = false;
-    $('monitorWarning').textContent = '监测数据尚未同步，请稍后刷新。';
-    return;
-  }
+export function initMonitor(raw, { $, $$, fnum, signed, deltaClass, selectAsOf }) {
+  let data, view, list;
   const dateInput = $('monitorDay'), benchmark = $('compareIndex'), sort = $('tradeSort');
   const money = v => v == null ? '待补' : signed(v, 2);
   const units = value => value == null ? null : value / 1e8;
@@ -14,16 +12,26 @@ export function initMonitor(data, { $, $$, fnum, signed, deltaClass }) {
   const ratio = (v, start) => v > 0 && start > 0 ? (v / start - 1) * 100 : null;
   const total = list => list.every(Number.isFinite) ? list.reduce((a, b) => a + b, 0) : null;
   const params = new URLSearchParams(location.search);
-  const dates = data.broad.days.map(d => d.date);
+  const dates = raw.daily.dates.slice(1);
   let scope = params.get('scope') === 'chips' ? 'chips' : 'broad';
   let span = [5, 20, 60].includes(+params.get('span')) ? +params.get('span') : 5;
-  let selected = dates.includes(params.get('date')) ? params.get('date') : dates.at(-1);
+  // Non-trading-day links resolve backward only, never to a later session.
+  const requested = params.get('date');
+  let selected = requested && /^\d{4}-\d{2}-\d{2}$/.test(requested) ?
+    dates.findLast(date => date <= requested) ?? dates[0] : dates.at(-1);
   let options = [];
   const sample = () => data[scope];
   const isChips = () => scope === 'chips';
   const sampleName = () => isChips() ? '半导体' : '宽基';
-  const point = () => sample().days[dates.indexOf(selected)];
-  const days = () => sample().days.slice(-span);
+  const method = $('exclusion');
+  const invalidDate = params.has('date') && !dates.includes(params.get('date'));
+  if ([...method.options].some(o => o.value === params.get('exclude'))) method.value = params.get('exclude');
+  const point = () => list.at(-1);
+  function refreshView() {
+    if (view?.out.meta.asOf === selected) return;
+    view = selectAsOf(selected);
+    data = view.out.monitor;
+  }
   for (const date of dates.slice().reverse()) dateInput.add(new Option(date, date));
 
   function setBenchmarks() {
@@ -50,6 +58,8 @@ export function initMonitor(data, { $, $$, fnum, signed, deltaClass }) {
       unit + '</small><div class="monitor-caption">' + note + '</div></div>';
     const warning = $('monitorWarning');
     const issues = [];
+    const missingDays = list.filter(x => x.flow == null).length;
+    if (missingDays) issues.push('窗口内 ' + missingDays + ' 日缺完整申赎数据');
     if (d.priced < count) issues.push('净申赎可计算 ' + d.priced + '/' + count + ' 只');
     if (missing) issues.push(missing + ' 只缺成交额或历史均值');
     if (d.rows.some(r => r.close == null || r.pricePct == null)) issues.push('部分行情待补');
@@ -58,9 +68,9 @@ export function initMonitor(data, { $, $$, fnum, signed, deltaClass }) {
     $('flowStats').innerHTML =
       card('当日净申赎估算', money(d.flow), '亿元', '上市份额 ' + signed(units(d.delta), 3) + ' 亿份') +
       card('份额增加 / 持平 / 减少', breadth(d), '只',
-        d.top == null ? '份额待补' : d.top.length ? '增量前' + d.top.length + '　' + d.top.join(' · ') : '无正增量') +
-      card('剔除增量前三后', money(d.residual), '亿元',
-        d.top == null ? '份额待补' : '其余 ' + (count - d.top.length) + ' 只 ' + signed(units(d.residualDelta), 3) + ' 亿份') +
+        d.top == null ? '数据待补' : d.top.length ? '剔除 ' + d.top.join(' · ') : '无符合条件的基金') +
+      card('剔除后当日净额', money(d.residual), '亿元',
+        d.top == null ? '数据待补' : '其余 ' + (count - d.top.length) + ' 只 ' + signed(units(d.residualDelta), 3) + ' 亿份') +
       card('异常放量 · ≥ ' + data.unusualRatio + ' 倍', missing === count ? '待补' : hot.length, '只',
         hot.length ? hot.map(r => r.code).join(' · ') : '相对此前 20 日均额');
     $('tradeTitle').textContent = sampleName() + '交易明细 · ' + selected;
@@ -70,15 +80,15 @@ export function initMonitor(data, { $, $$, fnum, signed, deltaClass }) {
     const d = point();
     const key = sort.value === 'redemptions' ? 'flow' : sort.value;
     const direction = ['premium', 'redemptions'].includes(sort.value) ? 1 : -1;
-    const rows = d.rows.slice().sort((a, b) => {
+    const rows = d.rows.map(r => ({...r, absFlow: r.flow == null ? null : Math.abs(r.flow)})).sort((a, b) => {
       if (a[key] == null || b[key] == null) return Number(a[key] == null) - Number(b[key] == null);
       return direction * (a[key] - b[key]) || a.code.localeCompare(b.code);
     });
     $('tradeRows').innerHTML = rows.map(r => {
       const rank = d.top?.indexOf(r.code) ?? -1;
-      const badge = rank < 0 ? '' : '<span class="tag tag-pending">增量 ' + (rank + 1) + '</span>';
+      const badge = rank < 0 ? '' : '<span class="tag tag-pending">剔除 ' + (rank + 1) + '</span>';
       const vol = r.ratio == null ? '—' : (r.unusual ? '<span class="tag tag-warn">放量</span> ' : '') + fnum(r.ratio, 2) + '×';
-      const cols = [color(units(r.delta), 3), color(r.flow), color(r.pricePct, 2, '%'), color(r.premium, 3, '%'),
+      const cols = [color(units(r.delta), 3), color(r.flow), color(r.rate, 2, '%'), color(r.pricePct, 2, '%'), color(r.premium, 3, '%'),
         fnum(r.turnover, 2), vol, fnum(r.close, 3), fnum(r.nav, 4), fnum(units(r.shares), 3)];
       return '<tr data-code="' + r.code + '"><td><b>' + sample().names[r.code] + '</b><div class="etf-code">' +
         r.code + ' ' + badge + '</div></td>' + cols.map(s => '<td class="num">' + s + '</td>').join('') + '</tr>';
@@ -86,14 +96,13 @@ export function initMonitor(data, { $, $$, fnum, signed, deltaClass }) {
   }
 
   function renderDays() {
-    const list = days();
     $('flowDays').innerHTML = list.slice().reverse().map(d =>
       '<tr data-day="' + d.date + '" class="' + (selected === d.date ? 'is-latest' : '') + '">' +
       '<td><button type="button" aria-pressed="' + (selected === d.date) + '" aria-label="查看 ' + d.date + '">' +
       d.date.slice(5).replace('-', '/') + '</button></td><td class="num">' + color(d.flow) +
       '</td><td class="num">' + color(d.residual) + '</td><td class="num">' + breadth(d) + '</td></tr>').join('');
-    $('flowTotal').textContent = '近 ' + span + ' 日合计 ' + money(total(list.map(r => r.flow))) +
-      ' 亿元 · 每日剔除后合计 ' + money(total(list.map(r => r.residual))) + ' 亿元';
+    $('flowTotal').textContent = '截至 ' + selected + ' · ' + list.length + ' 日合计 ' + money(total(list.map(r => r.flow))) +
+      ' 亿元 · 剔除后合计 ' + money(total(list.map(r => r.residual))) + ' 亿元';
   }
 
   function drawComparison() {
@@ -102,11 +111,12 @@ export function initMonitor(data, { $, $$, fnum, signed, deltaClass }) {
     const choice = options[benchmark.selectedIndex], idx = choice.index;
     const codes = choice.codes || Object.keys(sample().names);
     const all = sample().days;
+    const span = list.length;
     const first = all.length - span;
-    const series = [sample().base, ...all.map(d => Object.fromEntries(d.rows.map(r => [r.code, r.shares])))].slice(first);
+    const series = [sample().base, ...all.map(d => Object.fromEntries(d.rows.map(r => [r.code, r.comparable])))].slice(first);
     const shares = series.map(row => total(codes.map(c => row[c])));
     const closes = idx.closes.slice(first);
-    const labels = [data.baseDate, ...dates].slice(first);
+    const labels = [data.baseDate, ...all.map(d => d.date)].slice(first);
     const a = shares.map(v => ratio(v, shares[0])), b = closes.map(v => ratio(v, closes[0]));
     const values = [...a, ...b].filter(Number.isFinite);
     const hi = Math.max(...values, 0.05), lo = Math.min(...values, -0.05);
@@ -155,6 +165,20 @@ export function initMonitor(data, { $, $$, fnum, signed, deltaClass }) {
   }
 
   function render() {
+    const window = sample().days.slice(-span);
+    list = exclude(window, method.value);
+    $('latestDay').disabled = selected === dates.at(-1);
+    const adjustedDate = invalidDate && new URLSearchParams(location.search).get('date') === requested;
+    $('replayInfo').hidden = !adjustedDate && selected === dates.at(-1) && list.length === span;
+    $('replayInfo').textContent = (adjustedDate ? '链接日期无交易记录，已对齐至可用日期。' : '') + '全页复盘截至 ' + selected + ' · ' +
+      (list.length < span ? '可用历史仅 ' + list.length + ' 日。' : '') +
+      '按当日收盘及已公布报告计算，使用现有修订数据和固定样本，无法还原历史版本。';
+    $('sensitivity').textContent = list.length + ' 日剔除后（亿元）　' +
+      ['双向金额','正金额','正份额','全期固定'].map((label,i) =>
+        label + ' ' + money(total(exclude(window, ['absolute','positive','shares','fixed'][i]).map(d => d.residual)))
+      ).join('　');
+    renderResearch(view.t, scope, sample().names, span, { $, fnum, signed, deltaClass, risk });
+
     for (const b of $$('#scopeTabs button')) b.setAttribute('aria-pressed', String(b.dataset.scope === scope));
     for (const b of $$('#spanTabs button')) b.setAttribute('aria-pressed', String(+b.dataset.span === span));
     dateInput.value = selected;
@@ -168,7 +192,9 @@ export function initMonitor(data, { $, $$, fnum, signed, deltaClass }) {
   }
   function update() {
     const u = new URL(location.href);
+    u.searchParams.set('metric', $('metricSelect').value);
     u.searchParams.set('scope', scope);
+    u.searchParams.set('exclude',method.value);
     u.searchParams.set('span', span);
     const group = options[benchmark.selectedIndex];
     if (group.codes) u.searchParams.set('group', group.index.code);
@@ -178,16 +204,17 @@ export function initMonitor(data, { $, $$, fnum, signed, deltaClass }) {
     try { history.replaceState(null, '', u); } catch { /* local file */ }
     render();
   }
-  function fitDate() {
-    const size = dates.length - dates.indexOf(selected);
-    if (size > span) span = size <= 20 ? 20 : 60;
-  }
   function selectDate(d) {
-    if (selected === d) return;
+    if (selected === d || !dates.includes(d)) return;
     selected = d;
-    fitDate();
+    const group = benchmark.selectedIndex;
+    refreshView();
+    setBenchmarks();
+    benchmark.selectedIndex = group;
     update();
   }
+  $('latestDay').onclick = () => selectDate(dates.at(-1));
+  method.onchange = update;
   $('scopeTabs').onclick = ev => {
     const key = ev.target.dataset.scope;
     if (!key || key === scope) return;
@@ -198,7 +225,6 @@ export function initMonitor(data, { $, $$, fnum, signed, deltaClass }) {
   $('spanTabs').onclick = ev => {
     if (!ev.target.dataset.span) return;
     span = +ev.target.dataset.span;
-    if (!dates.slice(-span).includes(selected)) selected = dates.at(-1);
     update();
   };
   $('flowDays').onclick = ev => {
@@ -212,7 +238,7 @@ export function initMonitor(data, { $, $$, fnum, signed, deltaClass }) {
   dateInput.onchange = () => selectDate(dateInput.value);
   sort.onchange = renderTrades;
   benchmark.onchange = update;
-  fitDate();
+  refreshView();
   setBenchmarks();
   benchmark.selectedIndex = Math.max(0, options.findIndex(g => g.codes && g.index.code === params.get('group')));
   render();

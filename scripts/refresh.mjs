@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { updateResearch } from './research-source.mjs';
 import { updateMarket } from './market-source.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -86,10 +87,20 @@ async function main() {
   const etfFile = JSON.parse(fs.readFileSync(path.join(SRC, 'etfs.json'), 'utf8'));
   const oldDaily = JSON.parse(fs.readFileSync(path.join(SRC, 'daily.json'), 'utf8'));
   const oldReports = JSON.parse(fs.readFileSync(path.join(SRC, 'reports.json'), 'utf8'));
-  const market = (daily) => updateMarket({
-    daily, etfs: etfFile.etfs, file: path.join(SRC, 'market.json'),
-    fetchJSON, fetchSseShares, fetchSzseShareHistory, mapLimit, ua: BROWSER_UA,
-  });
+  const market = async daily => {
+    await updateMarket({
+      daily, etfs: etfFile.etfs, file: path.join(SRC, 'market.json'),
+      fetchJSON, fetchSseShares, fetchSzseShareHistory, mapLimit, ua: BROWSER_UA,
+    });
+    const read = name => JSON.parse(fs.readFileSync(path.join(SRC, name + '.json'), 'utf8'));
+    const { archive, actions } = await updateResearch({
+      archive: read('research'), actions: read('corporate_actions'), daily, market: read('market'),
+      fetchSzseShareHistory, mapLimit,
+      request: (url, referer) => fetchText(url, {headers:{'User-Agent': BROWSER_UA, Referer: referer}}, 1),
+    });
+    fs.writeFileSync(path.join(SRC, 'research.json'), JSON.stringify(archive) + '\n');
+    fs.writeFileSync(path.join(SRC, 'corporate_actions.json'), JSON.stringify(actions,null,2) + '\n');
+  };
   if (process.argv.includes('--market-only')) return market(oldDaily);
   const codes = etfFile.etfs.map((e) => e.code);
   const remoteMeta = await fetchJSON(`${RAW}/meta.json`);

@@ -1,9 +1,13 @@
-import { initMonitor } from './monitor.js?v=20261226-3';
+import { initMonitor } from './monitor.js?v=20261226-6';
+import { makeView } from './history.js?v=20261226-6';
+import { labTable, sourceLink } from './research.js?v=20261226-6';
 
 const FREQ = ['day', 'week', 'month', 'quarter'];
 const FNAME = { day: '日', week: '周', month: '月', quarter: '季' };
 const FUNIT = { day: '个交易日', week: '周', month: '个月', quarter: '个季度' };
 const METRIC = {
+  raw: { unit: '亿份', digits: 2 },
+  tr: { unit: '点', digits: 2 },
   v: { unit: '亿元', digits: 1 },
   s: { unit: '亿份', digits: 2 },
 };
@@ -66,17 +70,31 @@ async function main() {
     showLoadError('数据加载失败。请通过 GitHub Pages 或本地预览（npm run preview）打开；读取 data/index.json 失败：' + String(err));
     return;
   }
-  for (const e of state.data.etfs) byCode.set(e.code, e);
-  maxWeight = Math.max(1, ...state.data.etfs.map((e) => e.weight));
+  const raw = state.data.archive;
   applyQuery();
-  fillStatic();
   bindEvents();
-  renderOverview();
-  renderEtfTable();
-  renderCalibration();
-  renderSnapshots();
-  renderConstraints();
-  initMonitor(state.data.monitor, { $, $$, fnum, signed, deltaClass });
+  function selectAsOf(date) {
+    const view = makeView(raw, date);
+    state.data = view.out;
+    state.series = view.series;
+    state.actions = raw.actions;
+    $('headerAsOf').classList.toggle('in-replay',date !== raw.daily.dates.at(-1));
+    byCode.clear();
+    for (const e of state.data.etfs) byCode.set(e.code, e);
+    maxWeight = Math.max(1, ...state.data.etfs.map(e => e.weight));
+    const ready = !!state.data.meta.h0Date;
+    for (const opt of $$('#metricSelect option')) opt.disabled = !ready && ['v','tr'].includes(opt.value);
+    if (!ready && ['v','tr'].includes(state.metric)) state.metric = 's';
+    fillStatic();
+    renderOverview();
+    renderEtfTable();
+    renderCalibration();
+    renderSnapshots();
+    renderConstraints();
+    renderActions();
+    return view;
+  }
+  initMonitor(raw, { $, $$, fnum, signed, deltaClass, selectAsOf });
   document.documentElement.dataset.ready = 'true';
   window.__APP_READY__ = true;
   window.__APP_STATE__ = state;
@@ -87,7 +105,7 @@ function applyQuery() {
   const f = q.get('freq');
   if (FREQ.includes(f)) state.freq = f;
   const m = q.get('metric');
-  if (m === 'v' || m === 's') state.metric = m;
+  if (Object.hasOwn(METRIC, m)) state.metric = m;
   const c = q.get('chart');
   if (c === 'line' || c === 'bar') state.chartType = c;
 }
@@ -110,25 +128,30 @@ function syncChartTypeControls() {
 
 function fillStatic() {
   const m = state.data.meta;
-  $('headerAsOf').textContent = m.asOf;
+  $('headerAsOf').textContent = ($('headerAsOf').classList.contains('in-replay') ? '复盘 ' : '') + m.asOf;
   document.documentElement.dataset.asOf = m.asOf;
   $('statH0Value').textContent = fnum(m.h0Value, 1);
   $('statH0ValueSub').textContent = `${(m.h0Value / 10000).toFixed(2)} 万亿元 · 截至 ${m.asOf}`;
   $('statShare').textContent = fnum(m.listedShare, 2);
   $('statShareSub').textContent = `交易所上市份额 · ${m.asOf}`;
   $('statH0').textContent = fnum(m.h0Total, 2);
-  $('statH0Sub').textContent = `汇金系 · 占2025末上市份额 ${m.h0RatioOfListed.toFixed(1)}%`;
+  $('statH0Sub').textContent = `汇金系 · 占2025末上市份额 ${fnum(m.h0RatioOfListed, 1)}%`;
+  if (!m.h0Date) {
+    $('statH0ValueSub').textContent = $('statH0Sub').textContent = '截至当日，年报尚未全部披露';
+  }
+  $('statCal').textContent = '—';
+  $('statCalSub').textContent = '待披露';
   const lr = m.latestReport;
   if (lr) {
     $('statCal').textContent = lr.quarter;
     $('statCalSub').textContent = `已校准 · 季报 ${fnum(lr.reportTotal, 2)} 亿份 · 差 ${signed(lr.diff, 2)} 亿份`;
   }
-  $('rangeChip').textContent = `${state.data.windows.month.start.slice(0, 4)}–${m.asOf.slice(0, 4)} · 3年`;
+  $('rangeChip').textContent = `${state.data.windows.month.start} → ${m.asOf}`;
   $('methodRange').textContent = `${m.displayStart} 至 ${m.asOf}，共 ${m.observations} 个共同交易日（${m.baselineDate} 为期初基准）`;
   for (const el of $$('[data-meta]')) {
     const k = el.dataset.meta;
     if (k === 'h0Total') el.textContent = fnum(m.h0Total, 2);
-    if (k === 'h0Ratio') el.textContent = m.h0RatioOfListed.toFixed(1);
+    if (k === 'h0Ratio') el.textContent = fnum(m.h0RatioOfListed, 1);
   }
   try {
     $('buildStamp').textContent = new Intl.DateTimeFormat('zh-CN', {
@@ -147,7 +170,7 @@ function bindEvents() {
   });
   $('metricSelect').addEventListener('change', (ev) => {
     const value = ev.target.value;
-    if (value !== 'v' && value !== 's') return;
+    if (!Object.hasOwn(METRIC, value)) return;
     state.metric = value;
     syncURL();
     renderOverview();
@@ -208,11 +231,16 @@ function renderOverview() {
   $('metricSelect').value = metric;
   $('windowLabel').textContent = `${FNAME[f]} · ${w.label} · ${w.start} → ${w.end} · ${w.count} ${FUNIT[f]}`;
   $('chartTitle').textContent = metric === 'v' ? 'H0固定基准市值 · 22只宽基合计' : '上市份额 · 22只宽基合计';
-  $('chartSub').textContent = metric === 'v'
-    ? 'H0 来自 2025 年报，固定不变；H0 × 每日收盘价。仅随价格变动，不是实际持仓。'
-    : '交易所每日披露的全部持有人上市份额（不含场外）。季末基金总份额见「季报校准」。';
+  if (metric === 'raw') $('chartTitle').textContent = '原始上市份额 · 22只宽基合计';
+  if (metric === 'tr') $('chartTitle').textContent = 'H0 含息指数 · 22只宽基合计';
+  $('chartSub').textContent = {
+    s: '全部持有人的场内份额，已统一拆分和合并前后的单位。份额增加无法单独确认汇金买入。',
+    raw: '保留交易所原始单位，拆分或合并可能造成跳变。请切换可比口径核对。',
+    v: '按 2025 年报 H0 × 可比收盘价回算，不含现金分红。披露前为事后假设。',
+    tr: '以 2023 年末为 100，按 H0 固定组合回算，分红按除息日收盘价再投资。披露前为事后假设。',
+  }[metric];
   const value = last[metric];
-  const delta = metric === 'v' ? last.dv : last.ds;
+  const delta = last['d'+metric];
   const prev = value - (delta || 0);
   const pct = delta == null || !prev ? null : delta / prev * 100;
   $('chartValue').textContent = fnum(value, mcfg.digits);
@@ -223,8 +251,8 @@ function renderOverview() {
     const pctText = pct == null ? '' : `（${pct > 0 ? '+' : ''}${pct.toFixed(2)}%）`;
     $('chartDelta').innerHTML = `较上期 <b class="${deltaClass(delta)}">${signed(delta, mcfg.digits)} ${mcfg.unit}</b>${pctText}`;
   }
-  $('chartFoot').innerHTML = `<span>窗口：${w.start} → ${w.end} · ${w.count} ${FUNIT[f]} · 数据截至 ${d.meta.asOf} · ${state.chartType === 'bar' ? '柱状图（0 起）' : '折线图'}</span><span>在图表上滑动查看任意期</span>`;
-  $('trendChart').setAttribute('aria-label', `${state.freq === 'day' ? '日' : state.freq === 'week' ? '周' : state.freq === 'month' ? '月' : '季'}频度 ${metric === 'v' ? 'H0固定基准市值' : '上市份额'} · ${state.chartType === 'bar' ? '柱状图' : '折线图'}走势，${w.start} 至 ${w.end}`);
+  $('chartFoot').innerHTML = `<span>窗口：${w.start} → ${w.end} · ${w.count} ${FUNIT[f]} · 数据截至 ${d.meta.asOf} · ${state.chartType === 'bar' ? '柱状图（0 起）' : '折线图'}</span><span>滑动查看详情 · 绿色圆点为份额折算</span>`;
+  $('trendChart').setAttribute('aria-label', `${state.freq === 'day' ? '日' : state.freq === 'week' ? '周' : state.freq === 'month' ? '月' : '季'}频度 ${$('chartTitle').textContent} · ${state.chartType === 'bar' ? '柱状图' : '折线图'}走势，${w.start} 至 ${w.end}`);
   drawChart($('trendChart'), pts, { metric, freq: f, chartType: state.chartType, tooltip: $('chartTooltip'), hoverCanvas: $('trendHover') });
   renderPeriodTable(pts);
 }
@@ -247,8 +275,8 @@ function periodRowHTML(p, freq, isLatest) {
     }
   }
   return `<tr class="${isLatest ? 'is-latest' : ''}" data-date="${p.t}">` +
-    `<td><div class="period-name">${p.l}${partial}</div><div class="period-sub">${sub}</div></td>` +
-    `<td class="num">${fnum(p.s, 2)}</td><td class="num">${ds}</td>` +
+    `<td><div class="period-name">${p.l}${partial}</div>${p.events ? '<small>' + p.events.join(' · ') + '</small>' : ''}<div class="period-sub">${sub}</div></td>` +
+    `<td class="num">${fnum(p.s, 2)}<div class="period-sub">原始 ${fnum(p.raw, 2)}</div></td><td class="num">${ds}</td>` +
     `<td class="num">${fnum(p.v, 1)}</td><td class="num">${dv}</td><td>${cal}</td></tr>`;
 }
 
@@ -276,14 +304,14 @@ function renderEtfTable() {
     return;
   }
   $('etfBody').innerHTML = arr.map((e) => {
-    const bw = Math.max(1.5, e.weight / maxWeight * 100).toFixed(1);
+    const bw = e.weight == null ? 0 : Math.max(1.5, e.weight / maxWeight * 100).toFixed(1);
     return `<tr class="etf-row" data-code="${e.code}" tabindex="0" aria-label="查看 ${e.name} 的单只走势">` +
       `<td><div class="etf-main"><span class="etf-code">${e.code}</span><span class="etf-name">${e.name}<small>${e.exchange.toUpperCase()}</small></span></div></td>` +
       `<td class="num">${fnum(e.h0, 2)}</td>` +
       `<td class="num">${fnum(e.h0Value, 1)}</td>` +
-      `<td class="weight-cell"><span class="weight-val">${e.weight.toFixed(1)}%</span><div class="weight-track"><i style="width:${bw}%"></i></div></td>` +
+      `<td class="weight-cell"><span class="weight-val">${fnum(e.weight, 1)}%</span><div class="weight-track"><i style="width:${bw}%"></i></div></td>` +
       `<td class="num">${fnum(e.latestShare, 2)}</td>` +
-      `<td class="num">${e.h0Ratio.toFixed(2)}%</td>` +
+      `<td class="num">${fnum(e.h0Ratio, 2)}%</td>` +
       '</tr>';
   }).join('');
 }
@@ -301,17 +329,7 @@ async function openEtf(code) {
   $('dlgTableBody').innerHTML = '';
   $('dlgWindow').textContent = '载入中…';
   try {
-    let j;
-    if (window.__ETF_INLINE_DATA__) {
-      j = window.__ETF_INLINE_DATA__.etfs[code];
-      if (!j) throw new Error('内嵌数据缺少 ' + code);
-    } else {
-      const res = await fetch(new URL(`./data/etf/${code}.json`, document.baseURI), { cache: 'no-store' });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      j = await res.json();
-    }
-    if (!state.dlg || state.dlg.code !== code) return;
-    state.dlg.data = j;
+    state.dlg.data = { series: state.series(code) };
     fillDialogHead();
     renderDialog();
   } catch (err) {
@@ -322,7 +340,8 @@ async function openEtf(code) {
 
 function fillDialogHead() {
   const { e } = state.dlg;
-  $('dlgSub').textContent = `H0 = ${fnum(e.h0, 2)} 亿份 · 占2025年末上市份额 ${e.h0Ratio.toFixed(2)}% · ${e.nAccounts} 个汇金账户`;
+  $('dlgSub').textContent = `H0 = ${fnum(e.h0, 2)} 亿份 · 占2025年末上市份额 ${fnum(e.h0Ratio, 2)}% · ${e.nAccounts} 个汇金账户`;
+  if (e.h0 == null) $('dlgSub').textContent = '截至当日，年报尚未全部披露';
   const stats = [
     ['H0 份额', fnum(e.h0, 2), '亿份'],
     ['H0 基准市值', fnum(e.h0Value, 1), '亿元'],
@@ -344,7 +363,7 @@ function renderDialog() {
   syncChartTypeControls();
   $('dlgWindow').textContent = `${FNAME[f]} · ${w.label} · ${w.start} → ${w.end} · ${w.count} ${FUNIT[f]}`;
   const last = pts[pts.length - 1];
-  $('dlgValue').textContent = `H0基准市值 ${fnum(last.v, 1)} 亿元 · 上市份额 ${fnum(last.s, 2)} 亿份`;
+  $('dlgValue').textContent = `H0基准市值 ${fnum(last.v, 1)} 亿元 · 可比 ${fnum(last.s, 2)} / 原始 ${fnum(last.raw, 2)} 亿份`;
   $('dlgTable').classList.toggle('hide-cal', f !== 'quarter');
   $('dlgTableBody').innerHTML = periodRowsHTML(pts, f);
   $('dlgChart').setAttribute('aria-label', `${d.e.name} ${FNAME[f]}频度 · ${state.chartType === 'bar' ? '柱状图' : '折线图'}走势`);
@@ -354,6 +373,7 @@ function renderDialog() {
 function renderCalibration() {
   const rows = state.data.calibrations;
   const latest = rows.filter((r) => r.status === 'calibrated').slice(-1)[0];
+  $('calLatest').hidden = !latest;
   if (latest) {
     $('calBadge').textContent = '已校准';
     $('calQuarter').textContent = `${latest.quarter} · 报告日 ${latest.reportDate}`;
@@ -369,47 +389,53 @@ function renderCalibration() {
     const note = (!pending && fd) ? `<br><small>主要差 ${fd[0]} ${signed(fd[1], 2)}</small>` : '';
     const match = (!pending && r.matchDate !== r.reportDate) ? `<br><small>对齐 ${r.matchDate}</small>` : '';
     const title = (!pending && r.fundDiffs) ? Object.entries(r.fundDiffs).map(([c, v]) => `${c}: ${signed(v,2)}`).join('; ') : '';
-    return `<tr class="${pending ? 'pending-row' : ''}" title="${title}"><td><strong>${r.quarter}</strong></td><td>${r.reportDate}${match}</td>` +
+    return `<tr class="${pending ? 'pending-row' : ''}" title="${title}"><td><strong>${r.quarter}</strong></td><td>${r.reportDate}${match}${r.published ? '<br><small>齐备 ' + r.published + '</small>' : ''}</td>` +
       `<td class="num">${pending ? '—' : fnum(r.reportTotal, 2)}</td><td class="num">${fnum(r.listedTotal, 2)}</td>` +
       `<td class="num">${diff}</td><td class="num">${pct}</td><td>${statusTag}${note}</td></tr>`;
   }).join('');
 }
 
 function renderSnapshots() {
-  $('snapshotGrid').innerHTML = state.data.snapshots.map((s) =>
-    `<div class="snap-card"><div class="snap-date">${s.date}</div>` +
+  $('snapshotGrid').innerHTML = !state.data.snapshots.length ? '截至当日暂无完整快照' : state.data.snapshots.map((s) =>
+    `<div class="snap-card"><div class="snap-date">${s.date} · 齐备 ${s.published}</div>` +
     `<div class="snap-h0">${fnum(s.h0, 2)}<span>亿份</span></div>` +
     `<div class="snap-meta">市值 ${fnum(s.value, 1)} 亿元 · ${(s.value / 10000).toFixed(2)} 万亿元</div>` +
     `<span class="snap-ratio">占上市总份额 ${s.ratioPct.toFixed(1)}%</span></div>`).join('');
 }
 
 function renderConstraints() {
-  const c = state.data.constraints;
-  const rows = c.quarters;
-  $('constraintBody').innerHTML = rows.map((q, i) => {
-    const allOver = q.allflow_S14_yi > q.cap_account_yi;
-    const ratioOver = q.ratio_S14_yi > q.cap_account_yi;
-    const label = allOver ? '<span class="tag tag-warn">全流量法超限</span>' : '<span class="tag tag-ok">全流量法未超限</span>';
-    return `<tr><td><strong>2026${q.quarter}</strong><br><small>${q.report_date}</small></td>` +
-      `<td class="num">${fnum(q.S14_report_yi, 2)}</td><td class="num">${fnum(q.cap_account_yi, 2)}</td>` +
-      `<td class="num">${fnum(q.minred_account_yi, 2)}</td>` +
-      `<td class="num">${allOver ? '<b class="delta-pos">' : ''}${fnum(q.allflow_S14_yi, 2)}${allOver ? '</b>' : ''}</td>` +
-      `<td class="num">${ratioOver ? '<b class="delta-pos">' : ''}${fnum(q.ratio_S14_yi, 2)}${ratioOver ? '</b>' : ''}</td>` +
-      `<td>${label}</td></tr>`;
+  const {quarters} = state.data.constraints;
+  $('constraintCallout').textContent = quarters.length ?
+    '合计与逐只检查必须同时通过。逐只超限时，即使合计在上限内，也不能把全部净申赎归给汇金。' : '截至当日暂无可用的完整约束数据。';
+  $('constraints').querySelector('.constraint-notes').hidden = !quarters.length;
+  $('constraintTable').hidden = !quarters.length;
+  $('constraints').querySelector('details').hidden = !quarters.length;
+  $('constraintBody').innerHTML = quarters.map(q => {
+    const cap = q.cap_account_13ex159629_yi;
+    const min = q.minimum13;
+    const over = q.allflow_S14_yi > q.cap_account_yi;
+    const count = q.rows.filter(r => !r.exception && r.all > r.cap).length;
+    const negative = q.rows.filter(r => !r.exception && r.all < 0).length;
+    return `<tr><td>${q.quarter}<br><small>齐备 ${q.published}</small></td>
+      <td class="num">${fnum(q.S14_report_yi,2)}</td><td class="num">${fnum(cap,2)}</td>
+      <td class="num">${fnum(min,2)}</td><td class="num">${fnum(q.allflow_S14_yi,2)} / ${fnum(q.cap_account_yi,2)}<br>合计${over?'超限':'未超限'}</td>
+      <td class="num">${q.viol_allflow_vs_capaccount_n}/14 · ${q.viol_ratio_vs_capaccount_n}/14<br><small>固定比例合计 ${fnum(q.ratio_S14_yi,2)} 亿份</small></td>
+      <td><span class="tag tag-warn">全流量法 ${count}/13 超限</span><br><small>负值 ${negative} 只 · 固定比例 ${q.rows.filter(r=>!r.exception && r.ratio>r.cap).length}/13 超限</small></td></tr>`;
   }).join('');
-  const q1 = rows[0];
-  if (q1) {
-    $('constraintCallout').innerHTML = `<strong>2026Q1 检查：</strong>全流量归属汇金 <b>${fnum(q1.allflow_S14_yi, 2)} 亿份</b> > 账户数×20%上限 <b>${fnum(q1.cap_account_yi, 2)} 亿份</b> → 全流量法不成立。最低减持 ${fnum(q1.minred_account_yi, 2)} 亿份；上限对应季末市值 ${fnum(q1.cap_account_V14_yi, 1)} 亿元。`;
-  }
-  const sub = document.querySelector('#constraints .sub');
-  if (sub) sub.textContent = `NIFD 2026H1 的 14 只样本（含 510230 金融ETF）· H0 = ${fnum(c.h0_14, 2)} 亿份。上限不是点估计，只能用来排除不可能的全流量归属。`;
-  const notes = document.querySelector('#constraints .constraint-notes');
-  if (notes) {
-    const qs = rows.map((q) => `2026${q.quarter}`).join(' / ');
-    notes.innerHTML = `<p><b>账户数口径：</b>按 2025 年报前十大中可见的汇金系账户数×20%；若前十大以外还有账户，上界还会更高。159629 在 2026Q1/H1/Q3 有匿名机构≥20%披露，不能直接套用无披露上限，已从 13 只上限中剔除。</p>` +
-      `<p><b>披露核对：</b>2026Q1 只有 159629 有≥20%披露；H1/Q3 另有 8 只基金披露，类别均为联接基金（非汇金系），不构成汇金账户的例外。${qs} 的「全流量归属」仅 Q1 超限；固定比例法 ${rows[0] ? rows[0].viol_ratio_vs_capaccount_n : '—'}/14 只均超过账户法上限，全部不能用。</p>` +
-      `<p><b>数据出处：</b>汇金 H0 与 2026 季报披露来自原始公告与 NIFD 报告；样本列表、账户数、逐季上限与披露审计在 <code>data/source/constraints.json</code>。</p>`;
-  }
+  $('constraintAudit').innerHTML = labTable(['期间','基金','账户假设上限','全流量法','固定比例法','检查'], quarters.flatMap(q => q.rows.map(r => [
+    q.quarter, r.code, r.exception ? '不适用' : fnum(r.cap,3), fnum(r.all,3), fnum(r.ratio,3),
+    r.exception ? '匿名机构例外' : [r.all < 0 ? '负持仓' : r.all > r.cap ? '全流量超限' : '', r.ratio > r.cap ? '固定比例超限' : ''].filter(Boolean).join(' · ') || '未超限',
+  ])));
+}
+
+function renderActions() {
+  const date = state.data.meta.asOf, {splits, dividends} = state.actions;
+  const events = splits.filter(e => e.date <= date).map(e => [e.date, e.code,
+    (e.factor > 1 ? '拆分' : '合并') + ' ×' + e.factor, e.ex <= date ? e.ex : '待除权',
+    e.ex <= date ? sourceLink(e.id) : '待公告']);
+  for (const e of dividends.filter(e => e.ex <= date)) events.push([e.record,e.code,'每份派息 '+e.cash+' 元',e.ex,
+    `<a href="https://fundf10.eastmoney.com/fhsp_${e.code}.html" target="_blank" rel="noreferrer">分红记录</a>`]);
+  $('actionAudit').innerHTML = labTable(['登记日','基金','事项','除权除息日','来源'], events.sort((a,b)=>b[0].localeCompare(a[0])));
 }
 
 // ---- chart ----
@@ -423,14 +449,20 @@ function tooltipHTML(p, opts) {
   const pv = p.dv != null && (p.v - p.dv) ? (p.dv / (p.v - p.dv) * 100) : null;
   const ps = p.ds != null && (p.s - p.ds) ? (p.ds / (p.s - p.ds) * 100) : null;
   let s = `<strong>${head}${p.partial ? ' · 进行中' : ''}</strong>`;
-  if (opts.metric === 'v') {
+  if (opts.metric === 'tr') {
+    s += `<div>H0 含息指数 ${fnum(p.tr,2)} 点 · 较上期 ${signed(p.dtr,2)}</div>`;
+  } else if (opts.metric === 'v') {
     s += `<div>H0基准市值 <span class="tt-main">${fnum(p.v, 1)} 亿元</span></div>`;
     s += `<div class="tt-sub">较上期 ${p.dv == null ? '—' : signed(p.dv, 1) + ' 亿元'}${pv != null ? `（${pv.toFixed(2)}%）` : ''}</div>`;
   } else {
-    s += `<div>上市份额 <span class="tt-main">${fnum(p.s, 2)} 亿份</span></div>`;
+    s += `<div>可比上市份额 <span class="tt-main">${fnum(p.s, 2)} 亿份</span></div>`;
     s += `<div class="tt-sub">较上期 ${p.ds == null ? '—' : signed(p.ds, 2) + ' 亿份'}${ps != null ? `（${ps.toFixed(2)}%）` : ''}</div>`;
+    s += `<div class="tt-sub">原始上市份额 ${fnum(p.raw,2)} 亿份 · 变化 ${signed(p.draw,2)}</div>`;
     if (p.cal) s += `<div class="tt-sub">季报 ${fnum(p.cal.report, 2)} · 差 ${signed(p.cal.diff, 2)}</div>`;
   }
+  if (opts.metric === 'raw') s = `<strong>${head}</strong><div>原始上市份额 <span class="tt-main">${fnum(p.raw,2)} 亿份</span></div><div class="tt-sub">变化 ${signed(p.draw,2)} 亿份 · 可比 ${fnum(p.s,2)} 亿份</div>`;
+  if (p.close) s += `<div class="tt-sub">收盘 ${fnum(p.close,3)} · 可比 ${fnum(p.adjustedClose,4)} 元</div>`;
+  if (p.events) s += '<div class="tt-sub">' + p.events.join(' · ') + '</div>';
   return s;
 }
 
@@ -527,6 +559,12 @@ function drawChart(canvas, points, opts) {
       if (p.cal && opts.freq === 'quarter') { ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke(); }
     }
   }
+  points.forEach((p,i) => {
+    if (!p.events?.some(e => e.includes('×'))) return;
+    ctx.fillStyle = '#0c8277';
+    ctx.beginPath(); ctx.arc(xOf(i),yOf(data[i]),5,0,Math.PI*2); ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke();
+  });
   const tickN = compact ? 3 : 5;
   const tickSet = new Set();
   for (let k = 0; k < tickN; k++) tickSet.add(Math.round(k * (points.length - 1) / (tickN - 1)));

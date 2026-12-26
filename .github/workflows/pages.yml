@@ -44,7 +44,7 @@ jobs:
         if: github.event_name != 'push'
         run: |
           # meta.json carries upstream timestamps; only a real daily/report change should commit.
-          if git diff --quiet -- data/source/daily.json data/source/reports.json data/source/market.json; then
+          if git diff --quiet -- data/source/daily.json data/source/reports.json data/source/market.json data/source/research.json data/source/corporate_actions.json; then
             echo 'No new daily, market or report data; skip commit.'
           else
             git config user.name 'github-actions[bot]'

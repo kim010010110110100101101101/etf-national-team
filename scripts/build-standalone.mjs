@@ -11,10 +11,11 @@ const OUT = path.resolve(process.argv[2] || path.join(ROOT, '国家队宽基ETF_
 
 const html = fs.readFileSync(path.join(DOCS, 'index.html'), 'utf8');
 const css = fs.readFileSync(path.join(DOCS, 'assets/style.css'), 'utf8');
-const monitor = fs.readFileSync(path.join(DOCS, 'assets/monitor.js'), 'utf8');
-const entry = fs.readFileSync(path.join(DOCS, 'assets/app.js'), 'utf8');
-const app = entry.replace(/^import .* from '\.\/monitor\.js[^']*';/m, () => monitor.replace(/^export /gm, ''));
-if (app === entry) throw new Error('Monitor import not found');
+// The same dependency order as the ES modules. All module-level names are unique.
+const app = ['finance','history','research','monitor','app'].map(name => {
+  const js = fs.readFileSync(path.join(DOCS, 'assets', name + '.js'), 'utf8');
+  return js.replace(/^import .* from '.*';$/gm, '').replace(/^export /gm, '');
+}).join('\n');
 const index = JSON.parse(fs.readFileSync(path.join(DOCS, 'data/index.json'), 'utf8'));
 const etfs = {};
 for (const e of index.etfs) {
