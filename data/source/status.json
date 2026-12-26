@@ -1,25 +1,18 @@
 {
-  "checkedAt": "2026-12-26T16:41:26.351Z",
-  "fullAt": "2026-12-26T16:41:26.351Z",
-  "coverage": {
-    "date": "2026-12-25",
-    "total": 22,
-    "direct": 19,
-    "mirror": 0,
-    "preOpen": 0,
-    "verified": 19
-  },
+  "checkedAt": "2026-12-26T16:43:36.684Z",
+  "fullAt": "2026-12-26T16:43:36.684Z",
+  "coverage": {},
   "runner": "GitHub Actions",
   "checkedOn": "2026-12-27",
-  "expected": "2026-12-25",
-  "marginDue": "2026-12-24",
-  "calendar": "上交所与上证指数",
+  "expected": null,
+  "marginDue": null,
+  "calendar": null,
   "rows": [
     {
       "label": "上市份额与收盘价",
       "asOf": "2026-12-25",
-      "state": "归档",
-      "detail": "直接取得 19 只 · 沿用归档 3 只"
+      "state": "待核实",
+      "detail": "22 只宽基"
     },
     {
       "label": "单位净值",
@@ -64,13 +57,12 @@
       "detail": "按完整披露季度"
     }
   ],
-  "alerts": [],
+  "alerts": [
+    "交易日历不可用，无法确定最新交易日"
+  ],
   "issues": [
-    "2026-12-25 沿用已核实归档 159629、159845、159901",
-    "已请求 ETF Radar 备份 · 3 只",
-    "深交所历史份额接口部分不可用",
+    "上交所日历",
     "深交所日历 ETIMEDOUT",
-    "腾讯次日盘前份额核对 · 3 只",
-    "行情已启用备用来源 · 新浪日线、腾讯分时"
+    "缺少与上次收盘日重叠的交易日历"
   ]
 }
