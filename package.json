@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "国家队宽基ETF 汇金系持仓基准：纯静态 JSON + Canvas，GitHub Pages 可直接部署",
+  "description": "宽基 ETF 与沪深京两融公开数据监测，自动更新的 GitHub Pages 静态站",
   "scripts": {
     "build": "node scripts/build.mjs && node scripts/build-standalone.mjs",
     "preview": "node scripts/serve.mjs",

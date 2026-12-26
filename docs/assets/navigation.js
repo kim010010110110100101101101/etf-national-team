@@ -20,6 +20,8 @@ export function initNavigation({ $, $$, onView }) {
   function visit(initial = false) {
     // Historical industry bookmarks now open broad-fund research.
     const url = new URL(location.href);
+    if (['#snapshots','#constraints'].includes(url.hash)) url.hash = '#calibration';
+    if (url.searchParams.get('metric') === 'tr') url.searchParams.delete('metric');
     if (url.hash === '#exposure') url.hash = '#research';
     if (url.searchParams.has('scope')) url.searchParams.delete('scope');
     if (url.href !== location.href) saveDashboardURL(url);

@@ -1,4 +1,4 @@
-import { basket, families, familyOf, matchedPeer, eventStudy } from './finance.js?v=20261226-6';
+import { basket, families, familyOf, eventStudy } from './finance.js?v=20261227-1';
 
 export function labTable(headers, rows) {
   const tr = (values, tag) => '<tr>' + values.map((v,i) =>
@@ -6,10 +6,6 @@ export function labTable(headers, rows) {
   return '<div class="table-wrap"><table class="data-table"><thead>' + tr(headers,'th') +
     '</thead><tbody>' + rows.map(row => tr(row,'td')).join('') + '</tbody></table></div>';
 }
-export function sourceLink(id, title = '基金公告') {
-  return /^AN\d+$/.test(id) ? `<a target="_blank" rel="noreferrer" href="https://pdf.dfcfw.com/pdf/H2_${id}_1.pdf">${title}</a>` : '—';
-}
-
 export function renderResearch(t, names, span, { $, fnum, signed, deltaClass, risk, page }) {
   const date = t.dates.at(-1), codes = Object.keys(names);
   const num = (n,d=2) => fnum(n,d);
@@ -90,20 +86,15 @@ export function renderResearch(t, names, span, { $, fnum, signed, deltaClass, ri
   if (page === 'peers') {
     $('groupDate').textContent = `${t.dates[t.end-n+1]} 至 ${date} · ${n} 日`;
     const peers = Object.entries(families).filter(([,group]) => group.every(c => codes.includes(c))).map(([name,group]) => {
-      const b = basket(t,group,n), peer = matchedPeer(t,name,n);
+      const b = basket(t,group,n);
       const same = b.flow ? b.rows.filter(r => Math.sign(r.flow) === Math.sign(b.flow)).length : null;
-      return { name, b, peer, same };
+      return { name, b, same };
     });
     const complete = peers.filter(p => p.b.flow != null);
-    $('groupNote').textContent = `六组多产品宽基指数中，${complete.filter(p=>p.b.flow > 0).length} 组净申购，${complete.filter(p=>p.b.flow < 0).length} 组净赎回，可计算 ${complete.length} 组。对照差为样本净流入率减对照净流入率。`;
-    $('groupTable').innerHTML = labTable(['跟踪指数','净额（亿元）','净流入率','同向只数','对照基金','相对规模','相对成交额','对照流入率','差（百分点）'],
-      peers.map(({name,b,peer,same}) => [name,colored(b.flow),colored(b.rate,'%'),same == null ? '—' : same+'/'+b.rows.length,
-        peer ? peer.code + (peer.sizeRatio < .25 || peer.sizeRatio > 4 || peer.liquidityRatio < .25 || peer.liquidityRatio > 4 ?
-          ' <span class="tag tag-pending">差异大</span>' : '') : '—',peer ? num(peer.sizeRatio,3)+'×' : '—', peer ? num(peer.liquidityRatio,3)+'×' : '—',pct(peer?.rate),
-        peer?.rate != null && b.rate != null ? colored(b.rate-peer.rate) : '—']));
-    const sources = Object.entries(t.research.controls).filter(([,c]) => c.report[0] <= date);
-    $('controlSources').innerHTML = '同指数内按期初规模及此前 20 日平均成交额的对数距离匹配。对照成交额用新浪日成交量 × 收盘价近似。规模或成交额低于样本平均的 1/4 或高于 4 倍时标记差异大。对照年报在区间开始前未公布、无同指数候选或缺行情时留空。' +
-      sources.map(([code,c]) => sourceLink(c.report[1], code+' · '+c.report[0])).join('　');
+    $('groupNote').textContent = `六组多产品宽基指数中，${complete.filter(p=>p.b.flow > 0).length} 组净申购，${complete.filter(p=>p.b.flow < 0).length} 组净赎回，可计算 ${complete.length} 组。`;
+    $('groupTable').innerHTML = labTable(['跟踪指数','净额（亿元）','净流入率','同向只数','成交额（亿元）','申赎强度','流入率中位数'],
+      peers.map(({name,b,same}) => [name,colored(b.flow),colored(b.rate,'%'),same == null ? '—' : same+'/'+b.rows.length,
+        num(b.turnover),colored(b.intensity,'%'),colored(b.median,'%')]));
   }
 
   if (page === 'events') {

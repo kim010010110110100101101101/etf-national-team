@@ -1,7 +1,7 @@
-import { basket, exclude, risk } from './finance.js?v=20261226-6';
-import { renderResearch } from './research.js?v=20261226-10';
-import { saveDashboardURL } from './navigation.js?v=20261226-10';
-// Separate from the long-term H0 view. All comparisons use a common trading date.
+import { basket, exclude, risk } from './finance.js?v=20261227-1';
+import { renderResearch } from './research.js?v=20261227-1';
+import { saveDashboardURL } from './navigation.js?v=20261227-1';
+// All comparisons use a common trading date.
 export function initMonitor(raw, { $, $$, fnum, signed, deltaClass, selectAsOf, views }) {
   let data, view, list;
   const dateInput = $('monitorDay'), benchmark = $('compareIndex'), sort = $('tradeSort');

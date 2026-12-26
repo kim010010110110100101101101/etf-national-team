@@ -9,7 +9,7 @@ const daily = load('data/source/daily.json');
 const etfs = load('data/source/etfs.json').etfs;
 const { monitor, archive } = load('docs/data/index.json');
 function buildMonitor(daily, etfs, market) {
-  const raw = {...archive, daily, chips:market.chips, etfSrc:{etfs}};
+  const raw = {...archive, daily, etfSrc:{etfs}};
   return monitorAt(raw, tape(raw,daily.dates.length-1));
 }
 const approx = (a, b) => assert.ok(Number.isFinite(a) && Math.abs(a - b) < 1e-7, a + ' vs ' + b);
@@ -61,9 +61,9 @@ test('rolling daily observations, indices, inputs and independent samples reconc
   });
   assert.equal(monitor.indices.length, 8);
   for (const i of monitor.indices) assert.equal(i.closes.length, 61);
-  const combined = new Set([...Object.keys(monitor.broad.names), ...Object.keys(monitor.chips.names)]);
-  assert.equal(combined.size, 29);
-  for (const [set, n] of [[monitor.broad, 22], [monitor.chips, 7]]) {
+  {
+    const set = monitor.broad, n = 22;
+    assert.equal(Object.keys(set.names).length,n);
     assert.deepEqual(set.days.map(d => d.date), daily.dates.slice(-60));
     const last = Object.fromEntries(Object.keys(set.base).map(code => [code,
       (daily.shares[code] || archive.research.funds[code].shares).at(-61)]));
@@ -100,7 +100,6 @@ test('new trading date with lagging supplements preserves broad shares and flags
   const m = buildMonitor(next, etfs, market);
   assert.equal(m.broad.days.at(-1).flat, 22);
   assert.equal(m.broad.days.at(-1).flow, null);
-  assert.equal(m.chips.days.at(-1).shares, null);
   assert.equal(m.indices[0].closes.at(-1), null);
   assert.deepEqual(m.broad.days.at(-2), monitor.broad.days.at(-1));
 });

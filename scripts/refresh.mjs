@@ -6,19 +6,21 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { updateResearch } from './research-source.mjs';
 import { updateMarket } from './market-source.mjs';
+import { calendar, fundNames, refreshDaily } from './daily-source.mjs';
+import { quoteReader } from './quotes.mjs';
+import { assess, reportHealth } from './health.mjs';
 import { refreshMargin } from './margin-source.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = path.join(ROOT, 'data/source');
-const RAW = 'https://raw.githubusercontent.com/H-Jett/etf-radar/main/docs/data';
 const UA = 'etf-national-team-static-refresh';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-async function fetchText(url, opts = {}, attempts = 3) {
+async function fetchText(url, opts = {}, attempts = 2) {
   let lastErr;
   for (let a = 0; a < attempts; a++) {
     try {
-      const res = await fetch(url, { headers: { 'User-Agent': UA, ...(opts.headers || {}) }, signal: AbortSignal.timeout(20000) });
+      const res = await fetch(url, { headers: { 'User-Agent': UA, ...(opts.headers || {}) }, signal: AbortSignal.timeout(10000) });
       if (!res.ok) throw new Error(`HTTP ${res.status} ${url}`);
       return await res.text();
     } catch (err) { lastErr = err; if (a + 1 < attempts) await sleep(700 * (a + 1)); }
@@ -35,8 +37,6 @@ async function mapLimit(items, limit, fn) {
 
 const qDate = (d) => d.endsWith('-03-31') || d.endsWith('-06-30') || d.endsWith('-09-30') || d.endsWith('-12-31');
 const BROWSER_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/159 Safari/537.36';
-const nextDate = (d) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + 1); return x.toISOString().slice(0, 10); };
-const todayCN = () => new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
 
 async function fetchSseShares(date) {
   const url = 'https://query.sse.com.cn/commonQuery.do?isPagination=true&pageHelp.pageSize=10000&pageHelp.pageNo=1&pageHelp.beginPage=1&pageHelp.cacheSize=1&pageHelp.endPage=1&sqlId=COMMON_SSE_ZQPZ_ETFZL_XXPL_ETFGM_SEARCH_L&STAT_DATE=' + date;
@@ -71,151 +71,37 @@ async function fetchSzseShareHistory(code, start, end) {
   return out;
 }
 
-async function fetchEastmoneyCloses(code, exchange, beg) {
-  const params = new URLSearchParams({ secid: (exchange === 'sh' ? '1.' : '0.') + code, fields1: 'f1,f2,f3', fields2: 'f51,f53', klt: '101', fqt: '0', beg, end: '20500101', lmt: '1000000' });
-  const j = await fetchJSON('https://push2his.eastmoney.com/api/qt/stock/kline/get?' + params, { headers: { 'User-Agent': BROWSER_UA, Referer: 'https://quote.eastmoney.com/' } });
-  if (!j?.data) throw new Error('Eastmoney kline empty: ' + code);
-  const out = new Map();
-  for (const row of j.data.klines || []) {
-    const [d, p] = row.split(','); const price = Number(p);
-    if (d && Number.isFinite(price)) out.set(d, price);
-  }
-  return out;
+const file = name => path.join(SRC,name+'.json');
+const read = name => JSON.parse(fs.readFileSync(file(name),'utf8'));
+const save = (name,data,pretty=0) => fs.writeFileSync(file(name),JSON.stringify(data,null,pretty)+'\n');
+const issues = [];
+function warn(label, err) {
+  issues.push(label);
+  console.warn(label, err?.message ?? '');
 }
 
-async function main() {
-  const meta = JSON.parse(fs.readFileSync(path.join(SRC, 'meta.json'), 'utf8'));
-  const etfFile = JSON.parse(fs.readFileSync(path.join(SRC, 'etfs.json'), 'utf8'));
-  const oldDaily = JSON.parse(fs.readFileSync(path.join(SRC, 'daily.json'), 'utf8'));
-  const margin = daily => refreshMargin({ file:path.join(SRC,'margin.json'), dates:daily.dates, fetchJSON, ua:BROWSER_UA });
-  if (process.argv.includes('--margin-only')) return margin(oldDaily);
-  const oldReports = JSON.parse(fs.readFileSync(path.join(SRC, 'reports.json'), 'utf8'));
-  const market = async daily => {
-    await updateMarket({
-      daily, etfs: etfFile.etfs, file: path.join(SRC, 'market.json'),
-      fetchJSON, fetchSseShares, fetchSzseShareHistory, mapLimit, ua: BROWSER_UA,
-    });
-    const read = name => JSON.parse(fs.readFileSync(path.join(SRC, name + '.json'), 'utf8'));
-    const { archive, actions } = await updateResearch({
-      archive: read('research'), actions: read('corporate_actions'), daily, market: read('market'),
-      fetchSzseShareHistory, mapLimit,
-      request: (url, referer) => fetchText(url, {headers:{'User-Agent': BROWSER_UA, Referer: referer}}, 1),
-    });
-    fs.writeFileSync(path.join(SRC, 'research.json'), JSON.stringify(archive) + '\n');
-    fs.writeFileSync(path.join(SRC, 'corporate_actions.json'), JSON.stringify(actions,null,2) + '\n');
-  };
-  if (process.argv.includes('--market-only')) return market(oldDaily);
-  const codes = etfFile.etfs.map((e) => e.code);
-  const remoteMeta = await fetchJSON(`${RAW}/meta.json`);
-  const years = [...new Set(remoteMeta.series_years || [])].filter((y) => y >= '2023').sort();
-  console.log('upstream meta', remoteMeta.generated_at, remoteMeta.trade_date, 'years', years.join(','));
-
-  // 1) daily series; all 22 funds must share a trading date to enter the aggregate.
-  const byCode = {};
-  await mapLimit(codes, 6, async (code) => {
-    const sm = new Map(), pm = new Map();
-    for (const y of years) {
-      const j = await fetchJSON(`${RAW}/series/${code}/${y}.json`);
-      for (const [d, v] of j.shares) sm.set(d, v);
-      for (const [d, v] of j.prices) pm.set(d, v);
-    }
-    byCode[code] = { sm, pm };
-  });
-  // 1b) 上游份额或价格有滞后时，用交易所逐日份额与东方财富日线补齐。
-  //     官方来源失败时只警告，不破坏 H-Jett 的已有数据。
-  const latestCommon = (field, subset) => {
-    if (!subset.length) return null;
-    return [...byCode[subset[0]][field].keys()].filter((d) => subset.every((c) => byCode[c][field].has(d))).sort().pop() || null;
-  };
-  const szCodes = etfFile.etfs.filter((e) => e.exchange === 'sz').map((e) => e.code);
-  const shCodes = etfFile.etfs.filter((e) => e.exchange === 'sh').map((e) => e.code);
-  const today = todayCN();
-  let officialShareAdds = 0, officialPriceAdds = 0;
-  try {
-    const lastSz = latestCommon('sm', szCodes);
-    const lastSh = latestCommon('sm', shCodes);
-    if (lastSz && lastSz < today) {
-      const counts = await mapLimit(szCodes, 4, async (code) => {
-        const hist = await fetchSzseShareHistory(code, nextDate(lastSz), today);
-        let n = 0;
-        for (const [d, v] of hist) if (d > lastSz && !byCode[code].sm.has(d)) { byCode[code].sm.set(d, v); n++; }
-        return n;
-      });
-      officialShareAdds += counts.reduce((a, b) => a + b, 0);
-    }
-    if (lastSh && lastSh < today) {
-      for (let d = nextDate(lastSh); d <= today; d = nextDate(d)) {
-        const rows = await fetchSseShares(d);
-        if (!rows) continue;
-        for (const code of shCodes) if (rows.has(code) && !byCode[code].sm.has(d)) { byCode[code].sm.set(d, rows.get(code)); officialShareAdds++; }
-      }
-    }
-    const lastPrice = latestCommon('pm', codes);
-    if (lastPrice) {
-      const shareDates = [...byCode[codes[0]].sm.keys()].filter((d) => codes.every((c) => byCode[c].sm.has(d)));
-      const need = shareDates.filter((d) => d > lastPrice && !codes.every((c) => byCode[c].pm.has(d))).sort();
-      if (need.length) {
-        const beg = lastPrice.replace(/-/g, '');
-        const prices = await mapLimit(etfFile.etfs, 4, async (e) => fetchEastmoneyCloses(e.code, e.exchange, beg));
-        let checked = 0;
-        etfFile.etfs.forEach((e, k) => {
-          for (const d of need) {
-            const p = prices[k].get(d);
-            if (Number.isFinite(p) && p > 0 && !byCode[e.code].pm.has(d)) { byCode[e.code].pm.set(d, p); officialPriceAdds++; }
-          }
-          if (prices[k].has(lastPrice)) { checked++; if (prices[k].get(lastPrice) !== byCode[e.code].pm.get(lastPrice)) console.warn('Eastmoney overlap mismatch', e.code, lastPrice, prices[k].get(lastPrice), byCode[e.code].pm.get(lastPrice)); }
-        });
-        console.log('official price overlap checked', checked, 'of', codes.length);
-      }
-    }
-    console.log('official supplement added', officialShareAdds, 'share points and', officialPriceAdds, 'price points');
-  } catch (err) {
-    console.warn('official supplement skipped after error:', err.message);
-  }
-
-  const remoteCommon = [...byCode[codes[0]].sm.keys()].filter((d) => {
-    if (d < meta.baseline_date) return false;
-    return codes.every((c) => byCode[c].sm.has(d) && byCode[c].pm.has(d));
-  }).sort();
-  const remoteSet = new Set(remoteCommon);
-  const oldDates = oldDaily.dates;
-  const oldAt = new Map(oldDates.map((d, i) => [d, i]));
-  const missingFromRemote = oldDates.filter((d) => !remoteSet.has(d));
-  const common = [...new Set([...oldDates, ...remoteCommon])].sort();
-  if (missingFromRemote.length) console.log('keep old dates missing from remote:', missingFromRemote.slice(0,10), 'count', missingFromRemote.length);
-  for (const d of common) {
-    if (remoteSet.has(d)) continue;
-    if (!oldAt.has(d)) throw new Error('No value for date ' + d);
-  }
-  const newly = common.filter((d) => d > oldDates[oldDates.length - 1]);
-  if (newly.some((d) => !remoteSet.has(d))) throw new Error('New dates must be complete across all 22 codes');
-  const pickS = (c, d) => remoteSet.has(d) ? Math.round(byCode[c].sm.get(d)) : oldDaily.shares[c][oldAt.get(d)];
-  const pickP = (c, d) => remoteSet.has(d) ? byCode[c].pm.get(d) : oldDaily.prices[c][oldAt.get(d)];
-  const daily = {
-    start: common[0], end: common[common.length - 1], dates: common,
-    shares: Object.fromEntries(codes.map((c) => [c, common.map((d) => pickS(c, d))])),
-    prices: Object.fromEntries(codes.map((c) => [c, common.map((d) => pickP(c, d))])),
-  };
-  console.log('daily dates', common.length, 'new', newly.length, newly.slice(-5));
-
-  // 2) quarterly fund total shares from Eastmoney FundArchivesDatas gmbd table.
+async function refreshReports(codes) {
+  const oldReports = read('reports');
   const reportDates = new Set();
   const reportRows = {};
-  await mapLimit(codes, 4, async (code) => {
-    const url = `https://fundf10.eastmoney.com/FundArchivesDatas.aspx?type=gmbd&mode=0&code=${code}`;
-    const txt = await fetchText(url, { headers: { Referer: `https://fundf10.eastmoney.com/gmbd_${code}.html` } });
-    const re = /<tr><td>(\d{4}-\d{2}-\d{2})<\/td><td[^>]*>([^<]*)<\/td><td[^>]*>([^<]*)<\/td><td[^>]*>([^<]*)<\/td><td[^>]*>([^<]*)<\/td>/g;
-    let m;
-    while ((m = re.exec(txt)) !== null) {
-      const d = m[1]; if (d < '2024-03-31' || !qDate(d)) continue;
-      const total = Number(m[4].replace(/,/g, ''));
-      const nav = Number(m[5].replace(/,/g, ''));
-      if (!Number.isFinite(total)) continue;
-      reportDates.add(d);
-      (reportRows[d] ||= {})[code] = [Number.isFinite(nav) ? Number(nav) : null, null];
-      reportRows[d][code][0] = Math.round(total * 100) / 100;
-      reportRows[d][code][1] = Number.isFinite(nav) ? Math.round(nav * 100) / 100 : null;
-    }
+  await mapLimit(codes, 2, async (code) => {
+    await sleep(350);
+    try {
+      const url = `https://fundf10.eastmoney.com/FundArchivesDatas.aspx?type=gmbd&mode=0&code=${code}`;
+      const txt = await fetchText(url, { headers: { Referer: `https://fundf10.eastmoney.com/gmbd_${code}.html` } });
+      const re = /<tr><td>(\d{4}-\d{2}-\d{2})<\/td><td[^>]*>([^<]*)<\/td><td[^>]*>([^<]*)<\/td><td[^>]*>([^<]*)<\/td><td[^>]*>([^<]*)<\/td>/g;
+      let m, count = 0;
+      while ((m = re.exec(txt)) !== null) {
+        const d = m[1]; if (d < '2024-03-31' || !qDate(d)) continue;
+        const total = Number(m[4].replace(/,/g, ''));
+        const nav = Number(m[5].replace(/,/g, ''));
+        if (!(total > 0 && nav > 0)) continue;
+        count++;
+        reportDates.add(d);
+        (reportRows[d] ||= {})[code] = [Math.round(total*100)/100, Math.round(nav*100)/100];
+      }
+      if (!count) throw Error('No quarterly reports');
+    } catch (err) { warn('季报份额 '+code,err); }
   });
   // Reports arrive one fund at a time. Avoid blocking daily updates on a partial quarter.
   const dates = [...new Set([...oldReports.dates, ...reportDates])].sort().filter(d => {
@@ -230,23 +116,60 @@ async function main() {
     sortedRows[d] = Object.fromEntries(codes.map((c) => [c, reportRows[d][c]]));
   }
   const reports = { source: oldReports.source, dates, by_date: sortedRows };
-  await market(daily);
-  try { await margin(daily); }
-  catch (err) { console.warn('Keeping prior margin archive:', err.message); }
-  fs.writeFileSync(path.join(SRC, 'daily.json'), JSON.stringify(daily));
-  fs.writeFileSync(path.join(SRC, 'reports.json'), JSON.stringify(reports));
-  console.log('reports', dates.length, 'latest', dates[dates.length - 1]);
-
-  meta.as_of = common[common.length - 1];
-  meta.upstream_generated_at = remoteMeta.generated_at || meta.upstream_generated_at;
-  meta.upstream_trade_date = remoteMeta.trade_date || meta.upstream_trade_date;
-  meta.source = 'H-Jett/etf-radar + 上交所/深交所逐日份额 + 东方财富收盘价 + 天天基金季报披露';
-  meta.official_supplement = 'H-Jett 深市份额滞后时用深交所 fund_jjgm 官方逐日接口补齐；H-Jett 尚未收录的新交易日：沪市份额补自上交所 ETF 规模接口，深市份额补自深交所 fund_jjgm，收盘价补自东方财富日K；重叠日已与 H-Jett 核对。';
-  fs.writeFileSync(path.join(SRC, 'meta.json'), JSON.stringify(meta, null, 1));
-
-  // 3) rebuild static docs/data.
-  execFileSync(process.execPath, [path.join(ROOT, 'scripts/build.mjs')], { cwd: ROOT, stdio: 'inherit' });
-  execFileSync(process.execPath, [path.join(ROOT, 'scripts/build-standalone.mjs')], { cwd: ROOT, stdio: 'inherit' });
+  save('reports', reports);
 }
 
-main().catch((err) => { console.error('refresh failed:', err); process.exit(1); });
+async function main() {
+  const checkedAt = new Date().toISOString();
+  const previous = fs.existsSync(file('status')) ? read('status') : {};
+  const target = await calendar({fetchJSON,fetchText,ua:BROWSER_UA,warn});
+  let daily = read('daily');
+  const marginOnly = process.argv.includes('--margin-only') && target.expected === daily.end &&
+    !previous.alerts?.length && !!previous.fullAt;
+  if (!marginOnly) {
+    const cohort = read('etfs');
+    try {
+      cohort.etfs = fundNames(cohort.etfs,await fetchText('https://fund.eastmoney.com/js/fundcode_search.js'));
+      save('etfs',cohort,2);
+    } catch (err) { warn('基金简称',err); }
+    const {etfs} = cohort;
+    const fallback = new Set();
+    const quotes = quoteReader({start:daily.dates.at(-80),end:target.expected || daily.end,fallback,
+      request:(url,referer)=>fetchText(url,{headers:{'User-Agent':BROWSER_UA,Referer:referer}},1)});
+    const fetchCloses = async (code,exchange) => {
+      const {rows} = await quotes({code,exchange});
+      return new Map(rows.map(([date,,price])=>[date,Number(price)]));
+    };
+    daily = await refreshDaily({old:daily,etfs,target,fetchSseShares,fetchSzseShareHistory,
+      fetchCloses,fetchJSON,mapLimit,warn});
+    console.log('Daily through',daily.end, 'target',target.expected);
+    const actions = read('corporate_actions');
+    await updateMarket({daily, etfs, file:file('market'), fetchJSON, mapLimit, ua:BROWSER_UA, actions, warn, quotes});
+    const { archive } = await updateResearch({
+      archive:read('research'), actions, daily, market:read('market'), mapLimit, warn, quotes,
+      request:(url,referer)=>fetchText(url,{headers:{'User-Agent':BROWSER_UA,Referer:referer}}),
+    });
+    if (fallback.size) warn('行情已启用备用来源 · '+[...fallback].sort().join('、'));
+    save('research',archive);
+    save('corporate_actions',actions,2);
+    save('daily',daily);
+    save('meta',{...read('meta'),as_of:daily.end},2);
+    await refreshReports(etfs.map(e=>e.code));
+  } else {
+    issues.push(...(previous.issues || []).filter(s=>!['沪深京两融','深交所日历','上交所日历'].includes(s)));
+  }
+  try { await refreshMargin({file:file('margin'),dates:daily.dates,fetchJSON,ua:BROWSER_UA}); }
+  catch (err) { warn('沪深京两融',err); }
+  const health = assess({daily,research:read('research'),margin:read('margin'),reports:read('reports'),
+    target,issues,checkedAt,fullAt:marginOnly ? previous.fullAt : checkedAt});
+  save('status',health,2);
+  reportHealth(health);
+  if (!process.argv.includes('--source-only')) {
+    for (const script of ['build','build-standalone']) {
+      execFileSync(process.execPath,[path.join(ROOT,'scripts',script+'.mjs')],{cwd:ROOT,stdio:'inherit'});
+    }
+    if (health.alerts.length) process.exitCode = 1;
+  }
+}
+
+main().catch(err => { console.error('refresh failed:', err); process.exitCode = 1; });

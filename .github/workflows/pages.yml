@@ -7,8 +7,10 @@ on:
   schedule:
     # 北京时间 22:13，每天一次，等待当日基金净值公布。
     - cron: '13 14 * * *'
-    # 北京时间工作日 09:35，仅补前一交易日的两融数据。
+    # 北京时间工作日 09:35，补两融，若宽基缺交易日则自动全量重试。
     - cron: '35 1 * * 1-5'
+    # 北京时间周一至周五 12:35，补齐迟报的前一交易日数据。
+    - cron: '35 4 * * 1-5'
 
 permissions:
   contents: write
@@ -23,6 +25,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    outputs:
+      overdue: ${{ steps.refresh.outputs.overdue }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -32,13 +36,17 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Refresh public data (scheduled / manual runs only)
-        if: github.event_name != 'push' && github.event.schedule != '35 1 * * 1-5'
-        run: npm run refresh
-
-      - name: Refresh previous session margin balances
-        if: github.event.schedule == '35 1 * * 1-5'
-        run: npm run refresh:margin
+      - name: Refresh public data and check coverage
+        id: refresh
+        if: github.event_name != 'push' || contains(github.event.head_commit.message, '[refresh-data]')
+        env:
+          SCHEDULE: ${{ github.event.schedule }}
+        run: |
+          if [ "$SCHEDULE" = '35 1 * * 1-5' ]; then
+            npm run refresh:margin -- --source-only
+          else
+            npm run refresh -- --source-only
+          fi
 
       - name: Build static data
         run: npm run build
@@ -47,16 +55,16 @@ jobs:
         run: npm test
 
       - name: Commit changed source data
-        if: github.event_name != 'push'
+        if: steps.refresh.outcome == 'success'
         run: |
-          # meta.json carries upstream timestamps; only a real daily/report change should commit.
-          if git diff --quiet -- data/source/daily.json data/source/reports.json data/source/market.json data/source/research.json data/source/corporate_actions.json data/source/margin.json; then
-            echo 'No new daily, market or report data; skip commit.'
+          # Save changed observations and status, skip timestamps alone.
+          if git diff --quiet -I '^  "(checkedAt|fullAt)": ' -- data/source; then
+            echo 'No changes to observations or availability.'
           else
             git config user.name 'github-actions[bot]'
             git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
             git add data/source docs/data 国家队宽基ETF_展示页.html
-            git commit -m "data: refresh $(date -u +%F)"
+            git commit -m "data: refresh $(TZ=Asia/Shanghai date +%F)"
             git push
           fi
 
@@ -78,3 +86,10 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+      # Keep the last complete observations visible, including the warning on the page.
+      - name: Flag overdue data after publishing the status
+        if: needs.build.outputs.overdue == 'true'
+        run: |
+          echo "::error::关键数据逾期或日历不可用，请查看数据检查摘要。"
+          exit 1

@@ -1,11 +1,5 @@
 import fs from 'node:fs';
 
-const chips = [
-  ['512480', '半导体ETF国联安'], ['512760', '芯片ETF国泰'],
-  ['588200', '科创芯片ETF嘉实'], ['588290', '科创芯片ETF华安'],
-  ['159995', '芯片ETF华夏'], ['159813', '半导体ETF鹏华'], ['159801', '芯片ETF广发'],
-].map(([code, name]) => ({ code, name, exchange: code.startsWith('1') ? 'sz' : 'sh' }));
-
 const indices = [
   ['000300', '沪深300', 'sh'], ['000688', '科创50', 'sh'],
   ['399006', '创业板指', 'sz'], ['000852', '中证1000', 'sh'],
@@ -13,21 +7,30 @@ const indices = [
   ['980017', '国证芯片', 'sz'], ['000685', '科创芯片', 'sh'],
 ].map(([code, name, exchange]) => ({ code, name, exchange }));
 
+// The dividend/split summary rounds ratios to four decimals. Use the NAV event
+// instead, retaining the full ratio and keeping registration distinct from ex-date.
+export function conversion(code, row, dates) {
+  if (!['105','106'].includes(String(row.FHFCBZ)) && !/分拆|拆分|折算|合并/.test(row.FHSP)) return null;
+  const factor = Number(row.FHFCZ), i = dates.indexOf(row.FSRQ);
+  if (i < 0 || !Number.isFinite(factor) || factor <= 0) throw Error('Invalid conversion ' + code);
+  return { code, date: row.FSRQ, ex: dates[i+1] ?? null, factor };
+}
+
 // Align every series by trade date. Preserve known observations when providers lag.
-export async function updateMarket({ daily, etfs, file, fetchJSON, fetchSseShares, fetchSzseShareHistory, mapLimit, ua }) {
+export async function updateMarket({ daily, etfs, file, fetchJSON, mapLimit, ua, actions, warn, quotes }) {
   const old = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
   const dates = daily.dates.slice(-80); // 60 observations and 20 prior days for the turnover ratio
   const end = dates.at(-1);
-  const funds = [...etfs, ...chips];
+  const funds = etfs;
+  const splits = new Map(actions.splits.map(x => [x.code + x.date, x]));
   const index = new Map(dates.map((d, i) => [d, i]));
   const oldIndex = new Map(old.dates?.map((d, i) => [d, i]));
   const fields = (key, items) => Object.fromEntries(items.map(({ code }) => [
     code, dates.map(d => old[key]?.[code]?.[oldIndex.get(d)] ?? null),
   ]));
-  const shares = fields('shares', chips);
   const nav = fields('nav', funds);
   const amount = fields('amount', funds);
-  const prices = fields('prices', [...chips, ...indices]);
+  const prices = fields('prices', indices);
   const put = (column, date, value) => {
     if (index.has(date) && Number.isFinite(value) && value > 0) column[index.get(date)] = value;
   };
@@ -37,58 +40,49 @@ export async function updateMarket({ daily, etfs, file, fetchJSON, fetchSseShare
   function enqueue(label, task) {
     work.push(async () => {
       try { await task(); }
-      catch (err) { console.warn('market supplement', label, err.message); }
-    });
-  }
-  const sh = chips.filter(x => x.exchange === 'sh');
-  for (const d of dates.slice(19)) {
-    if (d < dates.at(-3) && sh.every(x => shares[x.code][index.get(d)] != null)) continue;
-    enqueue('SSE ' + d, async () => {
-      const rows = await fetchSseShares(d);
-      for (const { code } of sh) put(shares[code], d, rows?.get(code));
-    });
-  }
-  for (const { code } of chips.filter(x => x.exchange === 'sz')) {
-    enqueue('SZSE ' + code, async () => {
-      const rows = await fetchSzseShareHistory(code, firstNeeded(shares[code], 19), end);
-      for (const [d, v] of rows) put(shares[code], d, v);
+      catch (err) { warn(label, err); }
     });
   }
   for (const { code, exchange } of [...funds, ...indices]) {
-    enqueue('K ' + code, async () => {
+    enqueue('日行情 ' + code, async () => {
       const isFund = !!amount[code];
-      const from = [isFund && firstNeeded(amount[code]), prices[code] && firstNeeded(prices[code], 19)].filter(Boolean).sort()[0];
-      const params = new URLSearchParams({
-        secid: (exchange === 'sh' ? '1.' : '0.') + code, fields1: 'f1,f2,f3', fields2: 'f51,f53,f57',
-        klt: '101', fqt: '0', beg: from.replaceAll('-', ''), end: end.replaceAll('-', ''), lmt: '1000000',
-      });
-      const j = await request('https://push2his.eastmoney.com/api/qt/stock/kline/get?' + params, 'https://quote.eastmoney.com/');
-      if (j.data?.code !== code) throw new Error('missing or mismatched instrument');
-      for (const line of j.data.klines) {
-        const [d, close, turnover] = line.split(',');
-        if (prices[code]) put(prices[code], d, Number(close));
-        if (isFund) put(amount[code], d, Number(turnover));
+      const {rows,primary} = await quotes({code,exchange});
+      for (const [d,,close,turnover] of rows) {
+        if (!index.has(d)) continue;
+        const i = index.get(d);
+        // Only fill gaps with a secondary feed. Preserve precise primary observations.
+        if (prices[code] && (primary || prices[code][i] == null)) put(prices[code], d, Number(close));
+        if (isFund && (primary || amount[code][i] == null)) put(amount[code], d, Number(turnover));
       }
     });
   }
   for (const { code } of funds) {
-    enqueue('NAV ' + code, async () => {
+    enqueue('单位净值 ' + code, async () => {
       const start = firstNeeded(nav[code], 19);
       // The service caps each page at 20 rows, even when a larger size is requested.
       for (let page = 1; page <= 4; page++) {
         const params = new URLSearchParams({ fundCode: code, pageIndex: page, pageSize: 20, startDate: start, endDate: end });
         const j = await request('https://api.fund.eastmoney.com/f10/lsjz?' + params, 'https://fundf10.eastmoney.com/jjjz_' + code + '.html');
         const rows = j.Data.LSJZList;
-        for (const r of rows) put(nav[code], r.FSRQ, Number(r.DWJZ));
+        if (!Array.isArray(rows) || (!rows.length && page === 1)) throw Error('No NAV records');
+        for (const r of rows) {
+          if (!index.has(r.FSRQ)) continue;
+          const split = conversion(code, r, daily.dates);
+          if (split) splits.set(code + split.date, split);
+          put(nav[code], r.FSRQ, Number(r.DWJZ));
+        }
         if (rows.length < 20 || page * 20 >= Number(j.TotalCount)) break;
       }
     });
   }
   await mapLimit(work, 4, task => task());
-  for (const [key, columns] of Object.entries({ shares, nav, amount, prices })) {
+  actions.splits = [...splits.values()].map(x => ({
+    ...x, ex: daily.dates[daily.dates.indexOf(x.date) + 1] ?? null,
+  })).sort((a,b) => a.date.localeCompare(b.date) || a.code.localeCompare(b.code));
+  for (const [key, columns] of Object.entries({ nav, amount, prices })) {
     const start = key === 'amount' ? 0 : 19;
     const missing = Object.values(columns).flatMap(a => a.slice(start)).filter(v => v == null).length;
     console.log('market', key, 'missing', missing);
   }
-  fs.writeFileSync(file, JSON.stringify({ dates, chips, indices, shares, nav, amount, prices }));
+  fs.writeFileSync(file, JSON.stringify({ dates, indices, nav, amount, prices }) + '\n');
 }

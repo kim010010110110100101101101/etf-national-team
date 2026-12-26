@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { makeView } from '../docs/assets/history.js';
-import { basket, eventStudy, exclude, matchedPeer, penetration, risk, total } from '../docs/assets/finance.js';
+import { basket, eventStudy, exclude, risk, total } from '../docs/assets/finance.js';
 import { alignArchive, closeAuction, disclosures } from '../scripts/research-source.mjs';
 
 const raw = JSON.parse(fs.readFileSync('docs/data/index.json','utf8')).archive;
@@ -10,7 +10,6 @@ const at = date => makeView(raw,date);
 const last = at('2026-12-25');
 const near = (x,y,tol=1e-6) => assert.ok(Number.isFinite(x) && Math.abs(x-y)<tol, x+' vs '+y);
 const broad = raw.etfSrc.etfs.map(e=>e.code);
-const chips = raw.chips.map(e=>e.code);
 
 test('conversion at registration, ex-right price and dividends are independent', () => {
   const d = at('2024-09-20');
@@ -28,8 +27,7 @@ test('conversion at registration, ex-right price and dividends are independent',
   near(month.adjustedClose,month.close/.49977589,.0001);
   const mark = last.series('510310').month.find(r => r.l === '2024-09');
   assert.ok(mark.events[0].includes('合并'));
-  assert.ok(last.out.periods.month.at(-1).tr > last.out.periods.month.at(-1).v /
-    last.out.periods.month[0].v * last.out.periods.month[0].tr);
+  near(d.series('510310').day.at(-1).v,row.shares/1e8*row.close/.49977589,.051);
 });
 
 test('sensitivity depends on selection rule, while the unfiltered total is invariant', () => {
@@ -46,8 +44,6 @@ test('sensitivity depends on selection rule, while the unfiltered total is invar
   near(b.hhi,.15726141);
   near(b.cr3,62.5789587);
   near(b.median,4.094897);
-  near(basket(last.t,chips,5).rate,1.08858461);
-  assert.equal(basket(at('2024-05-13').t,chips,20).rate,null);
   assert.equal(basket(at('2024-01-02').t,broad,5),null);
 });
 
@@ -62,41 +58,13 @@ test('selected day cuts off all windows, the comparison base and per-ETF details
   }
   assert.equal(out.monitor.indices[0].closes.at(-1),raw.research.indices['000300'][t.end]);
   assert.equal(out.monitor.baseDate,t.dates.at(-61));
-  assert.equal(out.monitor.chips.days.at(-1).date,'2026-12-22');
 });
 
-test('release dates gate H0, reports, weights, peer eligibility and constraints', () => {
-  const before = at('2026-03-30');
-  assert.equal(before.out.meta.h0Total,null);
-  assert.ok(before.out.periods.day.every(p=>p.v==null && p.tr==null));
-  assert.equal(before.out.snapshots.length,3);
-  assert.equal(matchedPeer(before.t,'沪深300',5),null);
-  assert.equal(at('2026-03-31').out.snapshots.length,4);
-  assert.equal(at('2026-04-01').out.constraints.quarters.length,0);
+test('quarterly calibration respects disclosure dates during replay', () => {
   const sept = at('2026-09-30');
   assert.equal(sept.out.meta.latestReport.quarter,'2026Q2');
-  assert.equal(sept.out.constraints.quarters.length,2);
   assert.equal(sept.out.periods.quarter.at(-1).cal,undefined);
-  const exp = penetration(sept.t,broad,'688256',5);
-  assert.equal(exp.oldest,'2026-06-30');
-  assert.ok(exp.latest <= '2026-09-30');
-  assert.equal(penetration(sept.t,broad,'999999',5).amount,null);
-  assert.ok(matchedPeer(last.t,'沪深300',5).sizeRatio > 0);
-  const latest = penetration(last.t,broad,'688256',5);
-  assert.equal(latest.known,30);
-  near(latest.amount,13.0925303);
-});
-
-test('per-fund violations remain visible even when the aggregate passes', () => {
-  const qs = last.out.constraints.quarters;
-  assert.deepEqual(qs.map(q => q.rows.filter(r=>r.all>r.cap).length),[10,2,3]);
-  assert.deepEqual(qs.map(q => q.rows.filter(r=>r.ratio>r.cap).length),[14,14,14]);
-  assert.ok(qs[1].allflow_S14_yi < qs[1].cap_account_yi);
-  for (const q of qs) {
-    const eligible = q.rows.filter(r=>!r.exception);
-    assert.equal(eligible.length,13);
-    near(total(eligible.map(r=>r.cap)),q.cap_account_13ex159629_yi,.006);
-  }
+  assert.equal(last.out.meta.latestReport.quarter,'2026Q3');
 });
 
 test('event study enters on a later open, debits both legs and censors unexpired positions', () => {
@@ -137,5 +105,5 @@ test('archive merge retains historical observations and leaves late supplements 
   assert.deepEqual(archive.funds.x.nav,[1,2,4]);
   assert.deepEqual(archive.indices.y,[1,3,null]);
   const reports = disclosures([['二0二五年第4季度报告','2026-01-21','AN1'],['2025年年度报告','2026-03-31','AN2']],{});
-  assert.deepEqual(reports['2025-12-31'],{quarter:['2026-01-21','AN1'],holders:['2026-03-31','AN2']});
+  assert.deepEqual(reports['2025-12-31'],{quarter:['2026-01-21','AN1']});
 });

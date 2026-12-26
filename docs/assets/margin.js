@@ -1,4 +1,4 @@
-import { saveDashboardURL } from './navigation.js?v=20261226-10';
+import { saveDashboardURL } from './navigation.js?v=20261227-1';
 
 export const marginMarkets = { '007':'沪市', '001':'深市', '002':'北交所' };
 

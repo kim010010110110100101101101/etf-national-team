@@ -1,285 +1,136 @@
 {
-  "scope": "宽基",
-  "h0_as_of": "2025-12-31",
-  "source": "H-Jett/etf-radar holders (2025年基金年报前十名持有人)",
   "etfs": [
     {
       "code": "159629",
       "name": "中证1000ETF富国",
       "short_name": "中证1000ETF富国",
-      "exchange": "sz",
-      "h0": 3633970000,
-      "h0_ratio": 85.36,
-      "n_accounts": 2,
-      "nt_groups": [
-        "中央汇金",
-        "汇金资管"
-      ]
+      "exchange": "sz"
     },
     {
       "code": "159845",
       "name": "中证1000ETF华夏",
       "short_name": "中证1000ETF华夏",
-      "exchange": "sz",
-      "h0": 13725910000,
-      "h0_ratio": 86.15,
-      "n_accounts": 2,
-      "nt_groups": [
-        "中央汇金",
-        "汇金资管"
-      ]
+      "exchange": "sz"
     },
     {
       "code": "159901",
       "name": "深证100ETF易方达",
       "short_name": "深证100ETF易方达",
-      "exchange": "sz",
-      "h0": 958528300,
-      "h0_ratio": 46.93,
-      "n_accounts": 3,
-      "nt_groups": [
-        "中央汇金",
-        "汇金资管"
-      ]
+      "exchange": "sz"
     },
     {
       "code": "159915",
       "name": "创业板ETF易方达",
       "short_name": "创业板ETF易方达",
-      "exchange": "sz",
-      "h0": 17019820000,
-      "h0_ratio": 54.03,
-      "n_accounts": 2,
-      "nt_groups": [
-        "中央汇金",
-        "汇金资管"
-      ]
+      "exchange": "sz"
     },
     {
       "code": "159919",
       "name": "沪深300ETF嘉实",
       "short_name": "沪深300ETF嘉实",
-      "exchange": "sz",
-      "h0": 35498500000,
-      "h0_ratio": 86.97,
-      "n_accounts": 2,
-      "nt_groups": [
-        "中央汇金",
-        "汇金资管"
-      ]
+      "exchange": "sz"
     },
     {
       "code": "159922",
       "name": "中证500ETF嘉实",
       "short_name": "中证500ETF嘉实",
-      "exchange": "sz",
-      "h0": 2310720000,
-      "h0_ratio": 44.32,
-      "n_accounts": 1,
-      "nt_groups": [
-        "中央汇金"
-      ]
+      "exchange": "sz"
     },
     {
       "code": "159952",
       "name": "创业板ETF广发",
       "short_name": "创业板ETF广发",
-      "exchange": "sz",
-      "h0": 1091030000,
-      "h0_ratio": 15.43,
-      "n_accounts": 1,
-      "nt_groups": [
-        "中央汇金"
-      ]
+      "exchange": "sz"
     },
     {
       "code": "159977",
       "name": "创业板ETF天弘",
       "short_name": "创业板ETF天弘",
-      "exchange": "sz",
-      "h0": 462012000,
-      "h0_ratio": 8.94,
-      "n_accounts": 1,
-      "nt_groups": [
-        "中央汇金"
-      ]
+      "exchange": "sz"
     },
     {
       "code": "510050",
       "name": "上证50ETF华夏",
-      "short_name": "50ETF",
-      "exchange": "sh",
-      "h0": 48759000000,
-      "h0_ratio": 86.05,
-      "n_accounts": 2,
-      "nt_groups": [
-        "中央汇金",
-        "汇金资管"
-      ]
+      "short_name": "上证50ETF华夏",
+      "exchange": "sh"
     },
     {
       "code": "510100",
       "name": "上证50ETF易方达",
-      "short_name": "SZ50ETF",
-      "exchange": "sh",
-      "h0": 91758200,
-      "h0_ratio": 5.83,
-      "n_accounts": 1,
-      "nt_groups": [
-        "中央汇金"
-      ]
+      "short_name": "上证50ETF易方达",
+      "exchange": "sh"
     },
     {
       "code": "510180",
       "name": "上证180ETF华安",
-      "short_name": "180ETF",
-      "exchange": "sh",
-      "h0": 5231570000,
-      "h0_ratio": 91.93,
-      "n_accounts": 1,
-      "nt_groups": [
-        "中央汇金"
-      ]
+      "short_name": "上证180ETF华安",
+      "exchange": "sh"
     },
     {
       "code": "510300",
       "name": "沪深300ETF华泰柏瑞",
-      "short_name": "300ETF",
-      "exchange": "sh",
-      "h0": 73513100000,
-      "h0_ratio": 82.76,
-      "n_accounts": 2,
-      "nt_groups": [
-        "中央汇金",
-        "汇金资管"
-      ]
+      "short_name": "沪深300ETF华泰柏瑞",
+      "exchange": "sh"
     },
     {
       "code": "510310",
       "name": "沪深300ETF易方达",
-      "short_name": "HS300ETF",
-      "exchange": "sh",
-      "h0": 56148100000,
-      "h0_ratio": 85.27,
-      "n_accounts": 3,
-      "nt_groups": [
-        "中央汇金",
-        "汇金资管"
-      ]
+      "short_name": "沪深300ETF易方达",
+      "exchange": "sh"
     },
     {
       "code": "510330",
       "name": "沪深300ETF华夏",
-      "short_name": "华夏300",
-      "exchange": "sh",
-      "h0": 42028000000,
-      "h0_ratio": 88.62,
-      "n_accounts": 2,
-      "nt_groups": [
-        "中央汇金",
-        "汇金资管"
-      ]
+      "short_name": "沪深300ETF华夏",
+      "exchange": "sh"
     },
     {
       "code": "510500",
       "name": "中证500ETF南方",
-      "short_name": "500ETF",
-      "exchange": "sh",
-      "h0": 14407161000,
-      "h0_ratio": 75.58,
-      "n_accounts": 3,
-      "nt_groups": [
-        "中央汇金",
-        "汇金资管"
-      ]
+      "short_name": "中证500ETF南方",
+      "exchange": "sh"
     },
     {
       "code": "512100",
       "name": "中证1000ETF南方",
-      "short_name": "1000ETF",
-      "exchange": "sh",
-      "h0": 22168890000,
-      "h0_ratio": 86.43,
-      "n_accounts": 2,
-      "nt_groups": [
-        "中央汇金",
-        "汇金资管"
-      ]
+      "short_name": "中证1000ETF南方",
+      "exchange": "sh"
     },
     {
       "code": "512500",
       "name": "中证500ETF华夏",
-      "short_name": "中证500",
-      "exchange": "sh",
-      "h0": 2853890000,
-      "h0_ratio": 65.76,
-      "n_accounts": 2,
-      "nt_groups": [
-        "中央汇金",
-        "汇金资管"
-      ]
+      "short_name": "中证500ETF华夏",
+      "exchange": "sh"
     },
     {
       "code": "515800",
       "name": "中证800ETF汇添富",
-      "short_name": "800ETF",
-      "exchange": "sh",
-      "h0": 1307630000,
-      "h0_ratio": 30.48,
-      "n_accounts": 1,
-      "nt_groups": [
-        "汇金资管"
-      ]
+      "short_name": "中证800ETF汇添富",
+      "exchange": "sh"
     },
     {
       "code": "560010",
       "name": "中证1000ETF广发",
-      "short_name": "1000基金",
-      "exchange": "sh",
-      "h0": 10549840000,
-      "h0_ratio": 91.86,
-      "n_accounts": 2,
-      "nt_groups": [
-        "中央汇金",
-        "汇金资管"
-      ]
+      "short_name": "中证1000ETF广发",
+      "exchange": "sh"
     },
     {
       "code": "560050",
       "name": "中国A50ETF汇添富",
-      "short_name": "MSCIA50",
-      "exchange": "sh",
-      "h0": 453089000,
-      "h0_ratio": 11.85,
-      "n_accounts": 1,
-      "nt_groups": [
-        "汇金资管"
-      ]
+      "short_name": "中国A50ETF汇添富",
+      "exchange": "sh"
     },
     {
       "code": "588050",
       "name": "科创50ETF工银",
-      "short_name": "科创ETF",
-      "exchange": "sh",
-      "h0": 969748000,
-      "h0_ratio": 11.78,
-      "n_accounts": 1,
-      "nt_groups": [
-        "中央汇金"
-      ]
+      "short_name": "科创50ETF工银",
+      "exchange": "sh"
     },
     {
       "code": "588080",
       "name": "科创50ETF易方达",
-      "short_name": "科创板50",
-      "exchange": "sh",
-      "h0": 21606740000,
-      "h0_ratio": 41.95,
-      "n_accounts": 2,
-      "nt_groups": [
-        "中央汇金",
-        "汇金资管"
-      ]
+      "short_name": "科创50ETF易方达",
+      "exchange": "sh"
     }
   ]
 }

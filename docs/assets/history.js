@@ -1,5 +1,5 @@
-import { tape, monitorAt } from './finance.js?v=20261226-6';
-import { marginHistory } from './margin.js?v=20261226-10';
+import { tape, monitorAt } from './finance.js?v=20261227-1';
+import { marginHistory } from './margin.js?v=20261227-1';
 const r1 = (x) => Math.round(x * 10) / 10;
 const r2 = (x) => Math.round(x * 100) / 100;
 const r4 = (x) => Math.round(x * 10000) / 10000;
@@ -7,16 +7,15 @@ const sum = (a) => a.reduce((x, y) => x + y, 0);
 
 
 export function makeView(raw, asOf) {
-  const { meta, daily, etfSrc, reports, snapSrc, constraintsSrc, research, actions } = raw;
+  const { meta, daily, etfSrc, reports, research, actions } = raw;
   const end = daily.dates.indexOf(asOf);
   if (end < 1) throw Error('Invalid as-of date');
   const t = tape(raw, end);
-  const etfs = etfSrc.etfs.map((e) => ({ ...e, h0_yi: e.h0 / 1e8 }));
+  const etfs = etfSrc.etfs;
   const codes = etfs.map((e) => e.code);
   const dates = t.dates;
   const nd = dates.length;
   const latest = dates[nd - 1];
-  const at = new Map(dates.map((d, i) => [d, i]));
   if (new Set(dates).size !== nd) throw new Error('duplicate dates');
   for (const c of codes) {
     if (daily.shares[c].length < nd || daily.prices[c].length < nd) throw new Error('series length ' + c);
@@ -27,14 +26,13 @@ export function makeView(raw, asOf) {
     shareYi[c] = daily.shares[c].map((x) => x / 1e8);
     price[c] = daily.prices[c];
   }
-  const adjusted = new Array(nd).fill(0), wealth = new Array(nd).fill(0);
+  const adjusted = new Array(nd).fill(0);
   const S = new Array(nd).fill(0), V = new Array(nd).fill(0);
   for (const e of etfs) for (let i = 0; i < nd; i++) {
     S[i] += shareYi[e.code][i];
     const row = t.funds[e.code][i];
     adjusted[i] += row.comparable / 1e8;
-    V[i] += e.h0_yi * row.price;
-    wealth[i] += e.h0_yi * row.wealth;
+    V[i] += row.listedValue;
   }
 
   function upperBound(arr, v) { let lo = 0, hi = arr.length; while (lo < hi) { const m = (lo + hi) >> 1; if (arr[m] <= v) lo = m + 1; else hi = m; } return lo; }
@@ -82,12 +80,10 @@ export function makeView(raw, asOf) {
 
   // report calibration: match the last common trading date <= report date
   const reportDates = [...new Set(reports.dates)].sort();
-  function published(date, key = 'quarter', list = codes) {
-    const dates = list.map(c => research.reports[c]?.[date]?.[key]?.[0]);
+  function published(date) {
+    const dates = codes.map(c => research.reports[c]?.[date]?.quarter?.[0]);
     return dates.every(Boolean) ? dates.sort().at(-1) : null;
   }
-  const h0Date = published(meta.h0_as_of, 'holders');
-  const visible = !!h0Date && h0Date <= latest;
   const calByMatch = new Map();
   const calibrationRows = [];
   for (const qd of reportDates) {
@@ -131,10 +127,7 @@ export function makeView(raw, asOf) {
   function buildSeries(code = null) {
     const getS = i => code ? t.funds[code][i].comparable / 1e8 : adjusted[i];
     const getRaw = i => code ? shareYi[code][i] : S[i];
-    const h0 = etfs.find(e => e.code === code)?.h0_yi;
-    const getV = i => code ? h0 * t.funds[code][i].price : V[i];
-    const getWealth = i => code ? h0 * t.funds[code][i].wealth : wealth[i];
-    const tr = i => getWealth(i)/getWealth(0)*100;
+    const getV = i => code ? t.funds[code][i].listedValue : V[i];
     const events = actions.splits.filter(e => code ? e.code === code : codes.includes(e.code));
     const dividends = actions.dividends.filter(e => code ? e.code === code : codes.includes(e.code));
     const out = {};
@@ -143,7 +136,7 @@ export function makeView(raw, asOf) {
         const s = r2(getS(g.i1));
         const v = r1(getV(g.i1));
         const o = { t: g.end, a: g.start, l: g.label, s, raw: r2(getRaw(g.i1)),
-          v: visible ? v : null, tr: visible ? r2(tr(g.i1)) : null, n: g.n };
+          v, n: g.n };
         if (code) {
           o.close = price[code][g.i1];
           o.adjustedClose = r4(t.funds[code][g.i1].price);
@@ -170,9 +163,8 @@ export function makeView(raw, asOf) {
           const ds = Math.round(getS(b) * 1e8) - Math.round(getS(a) * 1e8);
           arr[i].ds = Math.sign(ds) * Math.round(Math.abs(ds) / 1e6) / 100;
           arr[i].draw = r2(getRaw(b) - getRaw(a));
-          arr[i].dtr = visible ? r2(tr(b) - tr(a)) : null;
-          arr[i].dv = visible ? r1(dv) : null;
-          arr[i].dp = visible && getV(a) ? r2(dv / getV(a) * 100) : null;
+          arr[i].dv = r1(dv);
+          arr[i].dp = getV(a) ? r2(dv / getV(a) * 100) : null;
         }
       }
       out[f] = arr;
@@ -205,71 +197,27 @@ export function makeView(raw, asOf) {
   }
   calibrationRows.sort((a, b) => a.reportDate.localeCompare(b.reportDate));
 
-  // snapshots of disclosed H0 (top holders snapshots; all 22 have data on these 4 dates)
-  const snapshots = snapSrc.dates.filter(sd => {
-    const release = published(sd, 'holders');
-    return release && release <= latest;
-  }).map((sd) => {
-    const i = upperBound(dates, sd) - 1; const md = dates[i];
-    const h0 = sum(codes.map((c) => snapSrc.h0_by_date[sd][c] / 1e8));
-    const val = sum(codes.map((c) => snapSrc.h0_by_date[sd][c] / 1e8 * price[c][i]));
-    return { date: sd, published: published(sd, "holders"), matchDate: md, h0: r2(h0), value: r1(val), listedShare: r2(S[i]), ratioPct: r2(h0 / S[i] * 100) };
-  });
-
   const last = nd - 1;
-  const h0Total = sum(etfs.map((e) => e.h0_yi));
-  const lastReport = calibrationRows.filter((r) => r.status === 'calibrated').slice(-1)[0] || null;
-
-  // latest per-ETF snapshot, sorted by H0 value
-  const etfList = etfs.map((e) => {
-    const i = last;
-    const hv = e.h0_yi * t.funds[e.code][i].price;
+  const etfList = etfs.map(e => {
+    const row = t.funds[e.code][last];
     return {
       code: e.code, name: e.name, shortName: e.short_name, exchange: e.exchange,
-      h0: visible ? r2(e.h0_yi) : null, h0Ratio: visible ? e.h0_ratio : null, nAccounts: visible ? e.n_accounts : null,
-      h0Value: visible ? r1(hv) : null, weight: visible ? r2(hv / V[i] * 100) : null,
-      latestPrice: price[e.code][i], latestShare: r2(shareYi[e.code][i]),
-      h0ToLatestPct: visible ? r2(hv / price[e.code][i] / shareYi[e.code][i] * 100) : null,
-      dayDs: r2(t.funds[e.code][i].delta/1e8),
+      listedValue: r1(row.listedValue), weight: r2(row.listedValue / V[last] * 100),
+      latestPrice: row.close, latestShare: r2(shareYi[e.code][last]),
+      dayDs: r2(row.delta / 1e8), flow: row.flow == null ? null : r2(row.flow),
     };
-  }).sort((a, b) => b.h0Value - a.h0Value);
-
-  // constraints: numeric cast
-  function numify(o) { const out = {}; for (const [k, v] of Object.entries(o)) out[k] = (v !== '' && !Number.isNaN(Number(v))) ? Number(v) : v; return out; }
-  const qrows = constraintsSrc.quarters.flatMap(r => {
-    const q = numify(r), date = q.report_date;
-    const release = published(date, 'quarter', constraintsSrc.sample_codes);
-    if (!visible || !release || release > latest) return [];
-    const extra = constraintsSrc.extra;
-    const rows = constraintsSrc.sample_codes.map(code => {
-      const e = etfs.find(x => x.code === code);
-      const h = e?.h0_yi ?? extra.h0, n = e?.n_accounts ?? extra.accounts;
-      const listed = d => e ? t.funds[code][at.get(d)].comparable/1e8 : extra.listed[d];
-      const base = listed(meta.h0_as_of), final = listed(date);
-      const report = reports.by_date[date]?.[code]?.[0] ?? extra.reported[date];
-      const cap = Math.min(h, n * .2 * report);
-      return { code, cap, all: h + final - base, ratio: h * final / base, exception: code === '159629' };
-    });
-    const minimum13 = sum(rows.filter(r => !r.exception).map(r => etfs.find(e => e.code === r.code)?.h0_yi ?? extra.h0)) -
-      sum(rows.filter(r => !r.exception).map(r => r.cap));
-    return [{ ...q, rows, published: release, minimum13 }];
-  });
-  const drow = constraintsSrc.disclosures.filter(d => qrows.some(q => d.period === '2026' + q.quarter ||
-    (q.quarter === 'Q2' && d.period === '2026H1'))).map(r => ({ ...r, end_shares:+r.end_shares, end_ratio_pct:+r.end_ratio_pct }));
-
+  }).sort((a,b) => b.listedValue - a.listedValue || a.code.localeCompare(b.code));
   const out = {
     meta: {
-      asOf: latest, h0Date: visible ? h0Date : null, generatedAt: raw.generatedAt, displayStart: meta.display_start, baselineDate: meta.baseline_date,
-      h0AsOf: meta.h0_as_of, upstreamGeneratedAt: meta.upstream_generated_at, upstreamTradeDate: meta.upstream_trade_date,
-      etfCount: etfs.length, h0Total: visible ? r2(h0Total) : null, h0Value: visible ? r1(V[last]) : null, listedShare: r2(S[last]),
-      h0RatioOfListed: visible ? r2(h0Total / S[at.get(meta.h0_as_of)] * 100) : null,
-      latestReport: lastReport, observations: nd, sourceNote: '22只宽基ETF；H0为2025年报汇金系合计（含专户）；日度为交易所/上市份额，季报为基金总份额（含场外）。'
+      asOf: latest, generatedAt: raw.generatedAt, displayStart: meta.display_start, baselineDate: meta.baseline_date,
+      etfCount: etfs.length, listedValue: r1(V[last]), listedShare: r2(S[last]),
+      latestReport: calibrationRows.findLast(r => r.status === 'calibrated') || null, observations: nd,
+      sourceNote: '固定 22 只宽基 ETF，上市份额按交易所口径，季报基金总份额含场外份额。'
     },
-    windows, etfs: etfList, periods, calibrations: calibrationRows, snapshots,
+    windows, etfs: etfList, periods, calibrations: calibrationRows,
     monitor: monitorAt(raw, t),
     margin: marginHistory({ archive:raw.margin, t, adjusted, windowStart, replay:end < daily.dates.length-1,
       groups:{ day:gday, week:gweek, month:gmonth, quarter:gquarter } }),
-    constraints: { asOf: qrows.at(-1)?.report_date || null, sampleSize: constraintsSrc.sample_size, h0_14: visible ? constraintsSrc.h0_14 : null, quarters: qrows, disclosures: drow, sampleCodes: constraintsSrc.sample_codes },
   };
 
   const series = code => Object.fromEntries(Object.entries(buildSeries(code)).map(([f, arr]) =>

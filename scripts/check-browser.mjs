@@ -153,18 +153,14 @@ try {
   await evaluate("(() => { const s=document.getElementById('monitorDay'); s.value='2026-03-30'; s.dispatchEvent(new Event('change')); })()");
   await navigate('trend');
   assert(await evaluate("document.querySelector('#marginAsOf').textContent.includes('2026-03-27') && document.querySelector('#marginStatus').textContent.includes('前一交易日')"), 'Monday replay stops at prior Friday margin balances');
-  await navigate('snapshots');
-  await navigate('constraints');
-  assert(await evaluate("document.querySelector('#metricSelect option[value=v]').disabled && document.querySelectorAll('#snapshotGrid .snap-card').length === 3 && !document.querySelector('#constraintBody tr')"), 'hide unpublished H0 and constraints');
+  assert(await evaluate("!document.querySelector('#snapshots, #constraints, #metricSelect option[value=tr]') && document.querySelectorAll('.top-nav a').length === 4"), 'only automated views are present');
   await click('#latestDay');
-  await navigate('snapshots');
-  base.snapshotCards = await evaluate("document.querySelectorAll('#snapshotGrid .snap-card').length");
+  await navigate('method');
   await navigate('calibration');
   base.calRows = await evaluate("document.querySelectorAll('#calibrationBody tr').length");
-  await navigate('constraints');
-  base.constraintRows = await evaluate("document.querySelectorAll('#constraintBody tr').length");
   await navigate('method');
   await navigate('sources');
+  assert(await evaluate("document.querySelectorAll('#sourceHealth article').length >= 8 && document.querySelector('#healthSummary').textContent.includes('宽基目标日')"), 'source freshness and disclosure status');
   await navigate('actions');
   await navigate('trend');
   await navigate('periods');
@@ -178,8 +174,6 @@ try {
   assert(base.periodRows === w.month.count && base.windowLabel.includes('最近3年'), 'monthly window has matching periods');
   assert(base.etfRows === 22, '22 ETF rows');
   assert(base.calRows === exp.cal, 'calibration rows');
-  assert(base.snapshotCards === 4, '4 disclosed H0 snapshots');
-  assert(base.constraintRows === 3, '3 constraint rows');
   assert(base.chartValue === exp.share && base.chartValueUnit === '亿份', 'chart latest shares');
   assert(base.canvas.w > 500 && base.canvas.h > 200, 'canvas rendered at visible size');
 
@@ -198,7 +192,7 @@ try {
   fs.writeFileSync(path.join(os.tmpdir(), 'etf_hover_shot.png'), Buffer.from(hoverShot.data, 'base64'));
   assert(hover.index != null && hover.label && hover.painted > 100 && hover.tip === 'block', 'hover shows vertical guide and date badge');
   assert(hover.tipText.includes(hover.label), 'hover date badge matches tooltip date');
-  assert(hover.tipText.includes('上市份额') && !hover.tipText.includes('H0基准市值'), 'share tooltip shows only the selected share metric');
+  assert(hover.tipText.includes('上市份额') && !hover.tipText.includes('上市市值'), 'share tooltip shows only the selected share metric');
   const hoverCleared = await evaluate(`(() => {
     const c = document.getElementById('trendChart');
     c.dispatchEvent(new PointerEvent('pointerleave'));
@@ -251,7 +245,7 @@ try {
     return t;
   })()`);
   console.log(vHover);
-  assert(vHover.includes('H0基准市值') && !vHover.includes('上市份额'), 'H0 tooltip shows only the selected H0 metric');
+  assert(vHover.includes('上市市值') && !vHover.includes('上市份额'), 'market value tooltip shows only the selected market value metric');
   await navigate('etfs');
   await evaluate("(() => { const e=document.getElementById('etfSearch'); e.value='510300'; e.dispatchEvent(new Event('input',{bubbles:true})); return true; })()");
   assert(await evaluate("document.querySelectorAll('#etfBody tr[data-code]').length") === 1, 'ETF search -> 1 result');
@@ -260,7 +254,7 @@ try {
   await waitFor("window.__APP_STATE__.dlg && window.__APP_STATE__.dlg.data", 8000);
   const dialog = await evaluate(`({open: document.getElementById('etfDialog').open, title: document.getElementById('dlgTitle').textContent, stats: document.querySelectorAll('#dialogStats .mini-stat').length, rows: document.querySelectorAll('#dlgTableBody tr').length, freq: window.__APP_STATE__.dlg.freq, dlgValue: document.getElementById('dlgValue').textContent})`);
   console.log(dialog);
-  assert(dialog.open && dialog.title === '沪深300ETF华泰柏瑞', 'ETF dialog opened');
+  assert(dialog.open && dialog.title === await evaluate(`window.__APP_STATE__.data.etfs.find(e=>e.code==='510300').name`), 'ETF dialog opened');
   assert(dialog.stats === 5 && dialog.rows === w.quarter.count, 'dialog stats and quarterly rows');
   const dialogHover = await evaluate(`(() => {
     const c = document.getElementById('dlgChart');
@@ -276,7 +270,7 @@ try {
   })()`);
   console.log(dialogHover);
   assert(dialogHover.index != null && dialogHover.label && dialogHover.painted > 100 && dialogHover.tip === 'block', 'dialog chart hover shows guide and date badge');
-  assert(dialogHover.tipText.includes('H0基准市值') && !dialogHover.tipText.includes('上市份额') && !dialogHover.tipText.includes('季报'), 'dialog tooltip follows selected H0 metric only');
+  assert(dialogHover.tipText.includes('上市市值') && !dialogHover.tipText.includes('上市份额') && !dialogHover.tipText.includes('季报'), 'dialog tooltip follows selected market value metric only');
   const dlgType = await evaluate("({type: window.__APP_STATE__.chartType, pressedLine: document.querySelector('#dlgChartTypeTabs [data-chart=line]').getAttribute('aria-pressed'), pressedBar: document.querySelector('#dlgChartTypeTabs [data-chart=bar]').getAttribute('aria-pressed')})");
   console.log(dlgType);
   assert(dlgType.type === 'bar' && dlgType.pressedBar === 'true' && dlgType.pressedLine === 'false', 'dialog inherits shared bar chart type');

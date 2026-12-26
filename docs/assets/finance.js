@@ -9,7 +9,6 @@ export const families = {
   '沪深300': ['510300','510310','510330','159919'], '中证500': ['510500','512500','159922'],
   '中证1000': ['512100','159845','560010','159629'], '创业板': ['159915','159952','159977'],
   '科创50': ['588050','588080'], '上证50': ['510050','510100'],
-  '国证芯片': ['159995','159813','159801'], '科创芯片': ['588200','588290'],
 };
 export const familyOf = code => Object.keys(families).find(k => families[k].includes(code)) || '其他';
 
@@ -65,8 +64,8 @@ export function tape(raw, end) {
     const prices = daily.prices[code] || src.close;
     const events = actions.splits.filter(e => e.code === code && e.date <= dates.at(-1));
     const dividends = actions.dividends.filter(e => e.code === code && e.ex <= dates.at(-1));
-    const anchor = !daily.shares[code] || dates.at(-1) < raw.meta.h0_as_of ? dates.at(-1) : raw.meta.h0_as_of;
-    let reinvest = 1, streak = 0;
+    const anchor = dates.at(-1);
+    let streak = 0;
     funds[code] = dates.map((date, i) => {
       const close = prices[i], cash = dividends.find(e => e.ex === date)?.cash || 0;
       const factor = events.find(e => e.date === date)?.factor || 1;
@@ -78,14 +77,15 @@ export function tape(raw, end) {
       });
       const sign = Math.sign(row.delta);
       streak = sign && sign === Math.sign(streak) ? streak + sign : sign;
-      if (cash && close > 0) reinvest *= 1 + cash / close;
       const price = close > 0 ? close / unitFactor(events, date, anchor, 'ex') : null;
-      return { ...row, date, factor, priceFactor, cash, price, wealth: price && price * reinvest,
+      return { ...row, date, factor, priceFactor, cash, price,
+        // A registration can precede the price adjustment by one trading day.
+        listedValue: shares[i] / 1e8 * close / factor,
         comparable: shares[i] > 0 ? shares[i] * unitFactor(events, date, anchor) : null,
         streak: row.delta == null ? null : streak, tail: src.tail?.[date] ?? null };
     });
   }
-  return { funds, dates, research, end, broad: Object.keys(daily.shares), chips: raw.chips.map(r => r.code) };
+  return { funds, dates, research, end, broad: Object.keys(daily.shares) };
 }
 
 export function basket(t, codes, n, end = t.end) {
@@ -134,26 +134,6 @@ export function risk(list) {
   return { volumeRank, z, discount, redemption,
     tailDiff: r.tail != null && tailMean != null ? r.tail - tailMean : null,
     alert: r.unusual && r.flow < 0 && r.premium < 0 };
-}
-
-export function penetration(t, codes, stock, n) {
-  let amount = 0, known = 0, funds = 0, oldest = null, latest = null;
-  if (t.end < n) return null;
-  for (const c of codes) {
-    const disclosures = Object.entries(t.research.reports[c] || {}).sort(([a],[b]) => b.localeCompare(a));
-    let seen = false;
-    for (const r of t.funds[c].slice(-n)) {
-      const item = disclosures.find(([,v]) => v.quarter?.[0] <= r.date);
-      const weight = item?.[1].weights?.[stock];
-      if (weight == null || r.flow == null) continue;
-      amount += r.flow * weight / 100;
-      known++; seen = true;
-      if (!oldest || item[0] < oldest) oldest = item[0];
-      if (!latest || item[1].quarter[0] > latest) latest = item[1].quarter[0];
-    }
-    if (seen) funds++;
-  }
-  return { amount: known ? amount : null, known, possible: n*codes.length, funds, oldest, latest };
 }
 
 // Signal is observed after close. The first eligible trade is the next session's open.
@@ -218,30 +198,6 @@ export function monitorAt(raw, t) {
     baseDate: t.dates[first], unusualRatio,
     indices: raw.indices.map(({code,name}) => ({code, name, closes: t.dates.slice(first).map((_,i) =>
       raw.research.indices[code]?.[first+i] ?? null)})),
-    broad: samples(raw.etfSrc.etfs), chips: samples(raw.chips),
+    broad: samples(raw.etfSrc.etfs),
   };
-}
-
-// Match on information available BEFORE the comparison interval.
-// Control liquidity is a proxy (daily volume × closing price) in the initial archive.
-export function matchedPeer(t, name, n) {
-  const start = t.end - n;
-  if (start < 19) return null;
-  const stats = code => {
-    const r = t.funds[code][start];
-    const size = r.shares * r.nav / 1e8;
-    const amount = mean(t.funds[code].slice(start-19,start+1).map(d => d.turnover));
-    return size > 0 && amount > 0 ? {code, size, amount} : null;
-  };
-  const group = families[name].map(stats);
-  if (group.some(r => !r)) return null;
-  const size = mean(group.map(r => r.size)), amount = mean(group.map(r => r.amount));
-  const candidates = Object.entries(t.research.controls)
-    .filter(([,c]) => c.group === name && c.report[0] <= t.dates[start])
-    .map(([code]) => stats(code)).filter(Boolean);
-  const distance = c => Math.hypot(Math.log(c.size/size),Math.log(c.amount/amount));
-  const best = candidates.sort((a,b) => distance(a)-distance(b))[0];
-  if (!best) return null;
-  return {...best, sizeRatio: best.size/size, liquidityRatio: best.amount/amount,
-    rate: basket(t,[best.code],n).rate};
 }

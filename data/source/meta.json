@@ -1,10 +1,5 @@
 {
- "as_of": "2026-12-25",
- "baseline_date": "2023-12-29",
- "display_start": "2024-01-02",
- "h0_as_of": "2025-12-31",
- "upstream_generated_at": "2026-12-26 15:29:49",
- "upstream_trade_date": "2026-12-25",
- "source": "H-Jett/etf-radar + 上交所/深交所逐日份额 + 东方财富收盘价 + 天天基金季报披露",
- "official_supplement": "H-Jett 深市份额滞后时用深交所 fund_jjgm 官方逐日接口补齐；H-Jett 尚未收录的新交易日：沪市份额补自上交所 ETF 规模接口，深市份额补自深交所 fund_jjgm，收盘价补自东方财富日K；重叠日已与 H-Jett 核对。"
+  "as_of": "2026-12-25",
+  "baseline_date": "2023-12-29",
+  "display_start": "2024-01-02"
 }
