@@ -76,7 +76,8 @@ try {
     title: document.getElementById('chartTitle').textContent,
     chartValue: document.getElementById('chartValue').textContent,
     chartValueUnit: document.getElementById('chartValueUnit').textContent,
-    dayRows: document.querySelectorAll('#periodBody tr').length,
+    periodRows: document.querySelectorAll('#periodBody tr').length,
+    windowLabel: document.getElementById('windowLabel').textContent,
     etfRows: document.querySelectorAll('#etfBody tr').length,
     calRows: document.querySelectorAll('#calibrationBody tr').length,
     snapshotCards: document.querySelectorAll('#snapshotGrid .snap-card').length,
@@ -85,8 +86,8 @@ try {
   })`);
   console.log(base);
   assert(base.ready === 'true', 'app ready');
-  assert(base.freq === 'day' && base.metric === 's' && base.chartType === 'line', 'initial state day/share/line');
-  assert(base.dayRows === 60, 'daily window has 60 trading days');
+  assert(base.freq === 'month' && base.metric === 's' && base.chartType === 'line', 'initial state month/share/line');
+  assert(base.periodRows === 36 && base.windowLabel.includes('最近3年') && base.windowLabel.includes('36 个月'), 'monthly window has 36 months');
   assert(base.etfRows === 22, '22 ETF rows');
   assert(base.calRows === 12, '12 calibration rows');
   assert(base.snapshotCards === 4, '4 disclosed H0 snapshots');
