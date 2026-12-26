@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="跟踪22只宽基和7只半导体ETF的份额、净申赎估算、指数、折溢价及成交额，独立展示汇金历史披露和持仓假设。">
+  <meta name="description" content="跟踪22只宽基和7只半导体ETF的份额、净申赎估算、指数、折溢价及成交额，对照沪深京两融余额，独立展示汇金历史披露和持仓假设。">
   <meta name="color-scheme" content="light">
   <title>国家队宽基ETF · 汇金系持仓基准观察</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230b2540'/%3E%3Cpath d='M13 43 26 27l9 10 16-20' fill='none' stroke='%236ed6d1' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='51' cy='17' r='4' fill='%23f5a43d'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="./assets/style.css?v=20261226-6">
+  <link rel="stylesheet" href="./assets/style.css?v=20261226-7">
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主内容</a>
@@ -19,6 +19,7 @@
       </a>
       <nav class="top-nav" aria-label="页面导航">
         <a href="#trend">走势</a>
+        <a href="#margin">两融余额</a>
         <a href="#monitor">每日监测</a>
         <a href="#trade">交易明细</a>
         <a href="#research">资金研究</a>
@@ -82,8 +83,81 @@
       </div>
     </section>
 
+    <section class="panel" id="margin" aria-labelledby="marginTitle">
+      <div class="panel-head">
+        <div class="panel-title">
+          <div class="kicker">02 / 市场杠杆</div>
+          <h2 id="marginTitle">融资融券余额 · 沪深京合计</h2>
+          <div class="margin-dates"><span id="marginAsOf"></span><span id="marginStatus" hidden></span></div>
+        </div>
+        <div class="chart-value-box" id="marginHeadline">
+          <div class="eyebrow" id="marginMeasure"></div>
+          <div class="chart-big"><strong id="marginValue">—</strong><span>亿元</span></div>
+          <div class="delta" id="marginDelta"></div>
+        </div>
+      </div>
+      <div id="marginContent">
+        <div class="toolbar">
+          <div class="seg" id="marginTabs" role="group" aria-label="两融周期">
+            <button type="button" data-freq="day" aria-pressed="true">日</button>
+            <button type="button" data-freq="week">周</button>
+            <button type="button" data-freq="month">月</button>
+            <button type="button" data-freq="quarter">季</button>
+          </div>
+          <span class="window-badge" id="marginWindow"></span>
+          <div class="chart-options">
+            <label class="metric-pick"><span class="visually-hidden">两融图表指标</span>
+              <select id="marginMetric">
+                <option value="balance">两融余额</option>
+                <option value="financing">融资余额</option>
+                <option value="lending">融券余额</option>
+              </select>
+            </label>
+            <div class="seg seg-compact" id="marginMode" role="group" aria-label="两融图表视图">
+              <button type="button" data-mode="level" aria-pressed="true">余额走势</button>
+              <button type="button" data-mode="compare">宽基对照</button>
+            </div>
+          </div>
+        </div>
+        <div id="marginKey"></div>
+        <div id="marginPlot" role="slider" tabindex="0" aria-label="查看两融历史，左右方向键切换，Esc 返回期末" aria-valuemin="1"></div>
+        <div class="margin-inspect">
+          <div id="marginPoint"></div>
+          <button type="button" class="reset-date" id="marginReset" hidden>返回期末</button>
+        </div>
+        <div id="marginMetrics" class="monitor-stats"></div>
+        <div class="margin-readout">
+          <span id="marginDirection"></span>
+          <span id="marginContext"></span>
+        </div>
+        <div class="margin-foot">
+          <span id="marginCorrelation"></span>
+          <span>滑动查看，点选固定 · <a href="#monitor">切换复盘日期</a></span>
+        </div>
+        <details id="marginDetails">
+          <summary id="marginSummary">分期明细与分市场余额</summary>
+          <div class="margin-tables">
+            <div class="table-wrap">
+              <table class="data-table" aria-label="融资融券分期明细，金额单位亿元，份额单位亿份">
+                <thead><tr>
+                  <th>期末日</th><th class="num">两融余额</th><th class="num">两融增减</th>
+                  <th class="num">融资余额</th><th class="num">融资增减</th><th class="num">融券余额</th>
+                  <th class="num">融券增减</th><th class="num">融资买入额</th><th class="num">融资偿还额</th>
+                  <th class="num">宽基增减（亿份）</th><th class="num">宽基净申赎估算</th>
+                  <th class="num">沪深300</th><th class="num">国证芯片</th>
+                </tr></thead>
+                <tbody id="marginRows"></tbody>
+              </table>
+            </div>
+            <div id="marginMarkets"></div>
+          </div>
+          <p class="footnote">余额取期末值，增减相对上期期末，融资买入与偿还按期累计。宽基按相同截止日的 22 只可比上市份额计算。“待补齐”表示本期还有交易日未收齐三市数据，暂时只统计到上方标注的日期。缺项显示为“—”。<a href="#marginMethod">计算口径与来源</a></p>
+        </details>
+      </div>
+    </section>
+
     <section class="panel" id="monitor" aria-label="每日资金监测">
-      <div class="kicker">02 / 每日资金监测</div>
+      <div class="kicker">03 / 每日资金监测</div>
       <div class="monitor-tools">
         <div class="seg" id="scopeTabs" role="group" aria-label="监测样本">
           <button type="button" data-scope="broad" aria-pressed="true">宽基 · 22 只</button>
@@ -143,7 +217,7 @@
     </section>
 
     <section class="panel" id="trade">
-      <div class="kicker">03 / 交易明细</div>
+      <div class="kicker">04 / 交易明细</div>
       <div class="monitor-tools">
         <h2 id="tradeTitle">交易明细</h2>
         <label class="metric-pick">排序
@@ -250,7 +324,7 @@
     <section class="panel" id="periods">
       <div class="panel-head">
         <div class="panel-title">
-          <div class="kicker">04 / 分期明细</div>
+          <div class="kicker">05 / 分期明细</div>
           <h2>期末数据表</h2>
           <p class="sub" id="periodsSub">—</p>
         </div>
@@ -277,7 +351,7 @@
     <section class="panel" id="etfs">
       <div class="panel-head">
         <div class="panel-title">
-          <div class="kicker">05 / ETF 明细</div>
+          <div class="kicker">06 / ETF 明细</div>
           <h2>22只宽基ETF · 2025年末固定基准</h2>
           <p class="sub">按最新 H0 基准市值排序。点击任意一行，查看单只ETF的日/周/月/季序列。</p>
         </div>
@@ -304,7 +378,7 @@
     <section class="panel" id="snapshots">
       <div class="panel-head">
         <div class="panel-title">
-          <div class="kicker">06 / 具名披露</div>
+          <div class="kicker">07 / 具名披露</div>
           <h2>汇金系历史持仓快照</h2>
           <p class="sub">半年报/年报中的具名披露值。各期以 22 只报告全部公布为准。</p>
         </div>
@@ -316,7 +390,7 @@
     <section class="panel" id="calibration">
       <div class="panel-head">
         <div class="panel-title">
-          <div class="kicker">07 / 季报校准</div>
+          <div class="kicker">08 / 季报校准</div>
           <h2>季报校准</h2>
           <p class="sub">季度报告公布后，用「期末基金份额总额」作为季末官方口径；同时把与交易所上市份额的差记录下来。</p>
         </div>
@@ -351,7 +425,7 @@
     <section class="panel" id="constraints">
       <div class="panel-head">
         <div class="panel-title">
-          <div class="kicker">08 / 情景推算 · 非实际持仓</div>
+          <div class="kicker">09 / 情景推算 · 非实际持仓</div>
           <h2>持仓假设与 20% 约束</h2>
           <p class="sub">NIFD 2026H1 的 14 只样本（含 510230 金融ETF）。上限不是点估计，只能用来排除不可能的全流量归属。</p>
         </div>
@@ -383,7 +457,7 @@
     <section class="panel method" id="method">
       <div class="panel-head">
         <div class="panel-title">
-          <div class="kicker">09 / 计算口径</div>
+          <div class="kicker">10 / 计算口径</div>
           <h2>口径、局限与数据来源</h2>
         </div>
       </div>
@@ -393,6 +467,8 @@
           <h3>计算口径</h3>
           <ol class="method-list">
             <li><b>可比序列</b> 宽基以 2025 年末为单位基准，复盘早于该日时以截止日为准。份额按登记日、价格按除权日分别换算。原始份额合计保留不同面值，不能直接衡量资金。含息指数以 2023 年末为 100，按各 ETF 除息日收盘再投资，不计税费。披露快照与季报校准沿用当时原始单位。</li>
+            <li id="marginMethod"><b>两融余额</b> 取<a href="https://data.eastmoney.com/rzrq/" target="_blank" rel="noreferrer">东方财富融资融券汇总</a>中沪、深、京三市融资余额与融券余额之和，三市均有记录才计入。历史复盘保守地只使用所选日期前一交易日及更早的数据，无法还原当时的精确发布时间或修订版本。融券余额也受价格影响。融资交易可能包含 ETF，不能直接和申赎额相加。</li>
+            <li><b>宽基对照</b> 按窗口首期之前的交易日为共同基期，比较所选余额与宽基可比份额的累计变化率。60 日相关系数取三市最近完整日及此前 59 日的两融余额日增减和宽基可比份额日增减，按 Pearson 方法计算，缺数据时留空。两者的同向或背离仅描述同期变化，无法确认持有人或预测涨跌。</li>
             <li><b>每日监测</b> 可按历史交易日截止，最长滚动 60 日。22 只宽基和 7 只半导体分别统计，均包括所有持有人。对照指数只作市场参照。份额变动可能受折算、转托管等影响。</li>
             <li><b>净申赎估算</b> 逐只计算相邻交易日上市份额之差 × 当日单位净值，再求和。折算日先将昨日份额乘以新旧比例。默认按金额绝对值剔除最多三只，金额相同按代码升序。区间剔除按全期正净额固定名单，属于事后敏感性分析。缺少组成数据的合计显示待补。二级市场转手不直接改变份额，实物申赎不能视为等额现金买卖。</li>
             <li><b>收盘折溢价</b> = 收盘价 / 单位净值 − 1，正为溢价，负为折价。放量倍数按成交额与此前 20 日平均成交额计算，任一日缺数时不作放量判断。</li>
@@ -416,6 +492,7 @@
           </ul>
           <div class="update-box">
             <h3>更新方式</h3>
+            <p>北京时间周一至周五 09:35 补查两融，每晚 22:13 更新全部数据。实际披露与任务执行时间可能延后。</p>
             <p>数据是静态 JSON，无服务器、无 SQLite。新增行情或季报后运行：</p>
             <pre><code>npm run refresh
 npm run build</code></pre>
@@ -483,6 +560,6 @@ npm run build</code></pre>
 
   <div id="loadError" class="load-error" hidden></div>
   <noscript><div class="noscript">此页需要 JavaScript 读取静态 JSON 数据。</div></noscript>
-  <script type="module" src="./assets/app.js?v=20261226-6"></script>
+  <script type="module" src="./assets/app.js?v=20261226-7"></script>
 </body>
 </html>

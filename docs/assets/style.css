@@ -416,3 +416,74 @@ code { font-family: var(--mono); font-size: .92em; background: #edf4fb; padding:
 .window-summary { margin-top:24px; border-top:1px solid var(--line-soft); padding-top:20px; }
 .window-summary h2 { font-size:17px; }
 #headerAsOf.in-replay { color:#ad590a; }
+
+/* 沪深京融资融券 */
+#margin { font-variant-numeric: tabular-nums; }
+.margin-dates, #marginKey, .margin-inspect, #marginPoint, .margin-readout, .margin-foot {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px;
+  font-size: 12px; color: var(--muted);
+}
+.margin-dates { margin-top: 9px; gap: 5px 10px; }
+#marginStatus { color: #965200; background: var(--orange-soft); padding: 3px 8px; border-radius: 6px; }
+#marginMetric { cursor: pointer; font-weight: 600; font-size: 12px; }
+#marginKey { margin: 16px 0 4px; }
+.margin-line, .margin-sign { display: inline-flex; align-items: center; gap: 6px; }
+.margin-line::before { content: ''; width: 20px; border-top: 3px solid var(--blue); }
+.margin-line.wide::before { border-top: 2px dashed var(--orange); }
+.margin-sign { margin-left: auto; }
+.margin-sign i { width: 8px; height: 10px; border-radius: 2px; background: var(--orange); }
+.margin-sign i + i { background: var(--teal); }
+#marginPlot { height: 344px; cursor: crosshair; touch-action: pan-y; user-select: none; }
+#marginPlot:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+#marginPlot text { font-size: 11px; fill: var(--muted); }
+#marginPlot .grid { stroke: var(--line-soft); }
+#marginPlot .axis { stroke: #b0c2d7; }
+#marginPlot .guide { stroke: #7f97ae; stroke-dasharray: 4 3; }
+#marginPlot path.balance, #marginPlot path.wide { fill: none; stroke: var(--blue); stroke-linejoin: round; stroke-width: 2.5; }
+#marginPlot path.wide { stroke: var(--orange); stroke-width: 2; stroke-dasharray: 6 3; }
+#marginPlot .dot { fill: var(--blue); stroke: white; stroke-width: 1.5; }
+#marginPlot .wide.dot, #marginPlot .plus { fill: var(--orange); }
+#marginPlot .minus { fill: var(--teal); }
+.margin-inspect, .margin-readout, .margin-foot { justify-content: space-between; }
+.margin-inspect { min-height: 42px; margin-top: 6px; padding: 8px 0; border-top: 1px solid var(--line-soft); }
+#marginPoint { color: #445e76; font-size: 13px; }
+#marginPoint strong { color: var(--ink); }
+#marginReset { padding: 3px 9px; }
+#marginMetrics { margin: 5px 0 12px; padding: 14px 0; }
+#marginMetrics strong { font-size: clamp(22px, 2.1vw, 29px); }
+.margin-readout { color: #425d78; font-size: 13px; }
+#marginDirection { font-weight: 650; color: var(--ink); }
+.margin-foot { margin-top: 6px; }
+#marginDetails { margin-top: 14px; border-top: 1px solid var(--line-soft); }
+#marginDetails summary { padding-top: 12px; font-size: 13px; color: var(--blue); cursor: pointer; font-weight: 600; }
+.margin-tables { margin-top: 12px; }
+.margin-tables h3 { font-size: 14px; margin: 18px 0 9px; }
+.margin-tables .table-wrap { max-height: 315px; }
+.margin-tables :is(th, td):first-child { position: sticky; left: 0; background: #f7faff; border-right: 1px solid var(--line); }
+.margin-tables th:first-child { z-index: 4; }
+.margin-tables td:first-child { z-index: 1; }
+#marginRows tr, #marginRows button { cursor: pointer; }
+#marginRows button { color: var(--blue); border: none; font-weight: 600; padding: 0; background: none; }
+#marginRows small { color: #965200; }
+@media (max-width: 1050px) {
+  .header-inner { gap: 14px; }
+  .top-nav { gap: 10px; white-space: nowrap; }
+}
+@media (max-width: 930px) {
+  .top-nav { display: none; }
+}
+@media (max-width: 540px) {
+  #margin .panel-head, #margin .toolbar { gap: 8px; }
+  #margin .toolbar { margin: 11px 0; }
+  #marginHeadline { gap: 1px 8px; }
+  #marginHeadline .eyebrow { letter-spacing: .05em; }
+  #marginValue { font-size: 24px; }
+  #marginDelta { font-size: 11px; }
+  #marginWindow { font-size: 10.5px; }
+  #marginKey { gap: 4px 12px; margin-top: 10px; font-size: 11px; }
+  #marginPoint, .margin-readout, .margin-foot { font-size: 11.5px; gap: 4px 10px; }
+  #marginMetrics strong { font-size: clamp(16px, 4.8vw, 23px); }
+  #marginMetrics > div { padding: 0 7px; }
+  #marginDetails summary { font-size: 12px; }
+  #marginRows small { display: block; }
+}

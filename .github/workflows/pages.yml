@@ -7,6 +7,8 @@ on:
   schedule:
     # 北京时间 22:13，每天一次，等待当日基金净值公布。
     - cron: '13 14 * * *'
+    # 北京时间工作日 09:35，仅补前一交易日的两融数据。
+    - cron: '35 1 * * 1-5'
 
 permissions:
   contents: write
@@ -31,8 +33,12 @@ jobs:
           node-version: '22'
 
       - name: Refresh public data (scheduled / manual runs only)
-        if: github.event_name != 'push'
+        if: github.event_name != 'push' && github.event.schedule != '35 1 * * 1-5'
         run: npm run refresh
+
+      - name: Refresh previous session margin balances
+        if: github.event.schedule == '35 1 * * 1-5'
+        run: npm run refresh:margin
 
       - name: Build static data
         run: npm run build
@@ -44,7 +50,7 @@ jobs:
         if: github.event_name != 'push'
         run: |
           # meta.json carries upstream timestamps; only a real daily/report change should commit.
-          if git diff --quiet -- data/source/daily.json data/source/reports.json data/source/market.json data/source/research.json data/source/corporate_actions.json; then
+          if git diff --quiet -- data/source/daily.json data/source/reports.json data/source/market.json data/source/research.json data/source/corporate_actions.json data/source/margin.json; then
             echo 'No new daily, market or report data; skip commit.'
           else
             git config user.name 'github-actions[bot]'

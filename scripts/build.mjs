@@ -20,7 +20,7 @@ const constraintsSrc = read('constraints.json');
 const research = alignArchive(read('research.json'), daily, market);
 const actions = read('corporate_actions.json');
 const raw = { generatedAt: new Date().toISOString(), meta, daily, etfSrc, reports, snapSrc, constraintsSrc, research, actions,
-  chips: market.chips, indices: market.indices };
+  chips: market.chips, indices: market.indices, margin: read('margin.json') };
 if (new Set(research.dates).size !== research.dates.length) throw Error('Duplicate trading date');
 for (const [code, fund] of Object.entries(research.funds)) {
   for (const [key, values] of Object.entries(fund)) {

@@ -1,4 +1,5 @@
 import { tape, monitorAt } from './finance.js?v=20261226-6';
+import { marginHistory } from './margin.js?v=20261226-7';
 const r1 = (x) => Math.round(x * 10) / 10;
 const r2 = (x) => Math.round(x * 100) / 100;
 const r4 = (x) => Math.round(x * 10000) / 10000;
@@ -180,10 +181,11 @@ export function makeView(raw, asOf) {
   }
   const aggSeriesAll = buildSeries();
 
-  const dayStart = addMonths(latest, -3);
-  const weekStart = addMonths(latest, -12);
-  const longStart = [meta.display_start, addMonths(latest, -36)].sort().pop();
-  const cut = { day: dayStart, week: weekStart, month: longStart, quarter: longStart };
+  function windowStart(end) {
+    const longStart = [meta.display_start, addMonths(end, -36)].sort().pop();
+    return { day:addMonths(end,-3), week:addMonths(end,-12), month:longStart, quarter:longStart };
+  }
+  const cut = windowStart(latest);
   const windows = {};
   const periods = {};
   for (const f of ['day', 'week', 'month', 'quarter']) {
@@ -265,6 +267,8 @@ export function makeView(raw, asOf) {
     },
     windows, etfs: etfList, periods, calibrations: calibrationRows, snapshots,
     monitor: monitorAt(raw, t),
+    margin: marginHistory({ archive:raw.margin, t, adjusted, windowStart, replay:end < daily.dates.length-1,
+      groups:{ day:gday, week:gweek, month:gmonth, quarter:gquarter } }),
     constraints: { asOf: qrows.at(-1)?.report_date || null, sampleSize: constraintsSrc.sample_size, h0_14: visible ? constraintsSrc.h0_14 : null, quarters: qrows, disclosures: drow, sampleCodes: constraintsSrc.sample_codes },
   };
 

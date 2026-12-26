@@ -93,6 +93,26 @@ try {
   })()`);
   const w = exp.windows;
   assert(await evaluate("document.querySelector('main > :first-child')?.id === 'trend' && document.querySelector('.top-nav a')?.hash === '#trend'"), 'trend leads page and navigation');
+  assert(await evaluate("document.querySelector('#trend + #margin') && document.querySelector('#marginTabs [aria-pressed=true]').dataset.freq === 'day' && document.querySelectorAll('#marginMarkets tbody tr').length === 3"), 'independent daily margin chart follows trend and includes three markets');
+  for (const freq of ['day', 'week', 'month', 'quarter']) {
+    await click('#marginTabs [data-freq=' + freq + ']');
+    const matches = await evaluate(`(() => {
+      const rows = window.__APP_STATE__.data.margin.periods['${freq}'];
+      return window.__APP_STATE__.freq === 'month' && document.querySelectorAll('#marginRows tr').length === rows.length &&
+        document.querySelector('#marginPoint').textContent.includes(rows.at(-1).date) &&
+        document.querySelector('#marginPlot path.balance').getAttribute('d').startsWith('M');
+    })()`);
+    assert(matches, 'margin period, chart and detail table agree for ' + freq);
+  }
+  await click('#marginMode [data-mode=compare]');
+  assert(await evaluate("!!document.querySelector('#marginPlot path.wide') && location.search.includes('marginView=compare')"), 'margin overlay and URL reflect comparison mode');
+  await click('#marginSummary');
+  await click('#marginRows tr:nth-child(2) button');
+  assert(await evaluate("!document.querySelector('#marginReset').hidden && document.querySelector('#marginPoint').textContent.includes(window.__APP_STATE__.data.margin.periods.quarter.at(-2).date)"), 'margin detail row pins the corresponding point');
+  await click('#marginReset');
+  await click('#marginSummary');
+  await click('#marginMode [data-mode=level]');
+  await click('#marginTabs [data-freq=day]');
   assert(await evaluate("document.querySelectorAll('#tradeRows tr').length") === 22, '22 funds on the monitor');
   await click('#scopeTabs [data-scope=chips]');
   assert(await evaluate("document.querySelectorAll('#tradeRows tr').length") === 7, '7 chip funds');
@@ -107,6 +127,7 @@ try {
   assert(await evaluate("document.querySelectorAll('#periodSummary tbody tr').length === 2 && document.querySelectorAll('#rateTable tbody tr').length === 4"), 'two baskets and four rate horizons');
   assert(await evaluate("document.querySelectorAll('#eventTable tbody tr').length === 4 && document.querySelectorAll('#exposureTable tbody tr').length === 5"), 'study and exposure rows');
   await evaluate("(() => { const s=document.getElementById('monitorDay'); s.value='2026-03-30'; s.dispatchEvent(new Event('change')); })()");
+  assert(await evaluate("document.querySelector('#marginAsOf').textContent.includes('2026-03-27') && document.querySelector('#marginStatus').textContent.includes('前一交易日')"), 'Monday replay stops at prior Friday margin balances');
   assert(await evaluate("document.querySelector('#metricSelect option[value=v]').disabled && document.querySelectorAll('#snapshotGrid .snap-card').length === 3 && !document.querySelector('#constraintBody tr')"), 'hide unpublished H0 and constraints');
   await click('#latestDay');
   console.log(base);
@@ -232,12 +253,16 @@ try {
   reloadUrl.searchParams.set('freq', 'day');
   reloadUrl.searchParams.set('metric', 's');
   reloadUrl.searchParams.set('chart', 'bar');
+  reloadUrl.searchParams.set('marginFreq', 'week');
+  reloadUrl.searchParams.set('marginMetric', 'lending');
+  reloadUrl.searchParams.set('marginView', 'compare');
   await send('Page.navigate', { url: reloadUrl.href });
   await sleep(200);
   await waitFor("window.__APP_STATE__ && window.__APP_STATE__.chartType === 'bar' && document.getElementById('chartTitle').textContent.startsWith('上市份额')");
   const reloaded = await evaluate(`({type: window.__APP_STATE__.chartType, metric: window.__APP_STATE__.metric, barPressed: document.querySelector('#chartTypeTabs [data-chart=bar]').getAttribute('aria-pressed'), rows: document.querySelectorAll('#periodBody tr').length})`);
   console.log(reloaded);
   assert(reloaded.type === 'bar' && reloaded.metric === 's' && reloaded.barPressed === 'true' && reloaded.rows === w.day.count, 'URL query restores chart type and metric');
+  assert(await evaluate("document.querySelector('#marginTabs [aria-pressed=true]').dataset.freq === 'week' && document.querySelector('#marginMetric').value === 'lending' && !!document.querySelector('#marginPlot path.wide')"), 'URL restores independent margin settings');
   assert(runtimeErrors.length === 0, 'no runtime exceptions: ' + runtimeErrors.slice(0,3).join(' || '));
   ok = true;
 } catch (err) {

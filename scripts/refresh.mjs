@@ -6,6 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { updateResearch } from './research-source.mjs';
 import { updateMarket } from './market-source.mjs';
+import { refreshMargin } from './margin-source.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = path.join(ROOT, 'data/source');
@@ -86,6 +87,8 @@ async function main() {
   const meta = JSON.parse(fs.readFileSync(path.join(SRC, 'meta.json'), 'utf8'));
   const etfFile = JSON.parse(fs.readFileSync(path.join(SRC, 'etfs.json'), 'utf8'));
   const oldDaily = JSON.parse(fs.readFileSync(path.join(SRC, 'daily.json'), 'utf8'));
+  const margin = daily => refreshMargin({ file:path.join(SRC,'margin.json'), dates:daily.dates, fetchJSON, ua:BROWSER_UA });
+  if (process.argv.includes('--margin-only')) return margin(oldDaily);
   const oldReports = JSON.parse(fs.readFileSync(path.join(SRC, 'reports.json'), 'utf8'));
   const market = async daily => {
     await updateMarket({
@@ -228,6 +231,8 @@ async function main() {
   }
   const reports = { source: oldReports.source, dates, by_date: sortedRows };
   await market(daily);
+  try { await margin(daily); }
+  catch (err) { console.warn('Keeping prior margin archive:', err.message); }
   fs.writeFileSync(path.join(SRC, 'daily.json'), JSON.stringify(daily));
   fs.writeFileSync(path.join(SRC, 'reports.json'), JSON.stringify(reports));
   console.log('reports', dates.length, 'latest', dates[dates.length - 1]);

@@ -6,13 +6,22 @@ GitHub 仓库：<https://github.com/kim010010110110100101101101/etf-national-tea
 
 一个**纯静态、可直接部署 GitHub Pages** 的本地 Node 项目：用公开的日度份额、收盘价和定期报告，浏览 22 只宽基 ETF 的汇金系 H0 固定基准、日/周/月/季分期、季报校准与 20% 上界约束。
 
-不需要服务器、不需要 SQLite、没有前端依赖。数据是 `docs/data/*.json`，页面是原生 JS + Canvas。
+不需要服务器、不需要 SQLite、没有前端依赖。数据是 `docs/data/*.json`，页面使用原生 JS、Canvas 和 SVG。
 
 ![dashboard preview](docs/preview.png)
 
 > **只想看页面？** 直接双击项目根目录的 **[国家队宽基ETF_展示页.html](国家队宽基ETF_展示页.html)**，或运行 `npm run preview` 后打开 <http://127.0.0.1:4173/>。单文件页把 22 只 ETF 的全部序列、样式和脚本都内嵌在一个 HTML 里，`file://` 也能完整交互，不需要起服务。
 
-首页先展示 **上市份额 · 22只宽基合计**，默认月频折线图。可从图下方直接跳到分期明细，或向下查看每日资金监测和交易明细。历史披露、季报校准和持仓假设集中在页面后半部分。
+首页先展示 **上市份额 · 22只宽基合计**，默认月频折线图。第二个模块是 **融资融券余额 · 沪深京合计**，下方依次为每日资金监测、交易明细和资金研究。历史披露、季报校准和持仓假设集中在页面后半部分。
+
+## 两融余额与宽基份额
+
+[两融余额](https://kim010010110110100101101101.github.io/etf-national-team/#margin) 默认显示日度数据。日、周、月、季分别展示最近 3 个月、1 年、3 年、3 年，独立于首图。可切换两融余额、融资余额和融券余额。点击图表或明细日期固定读数，方向键逐期查看，Esc 返回期末。展开明细可查分期数据和三市最新余额。
+
+- **披露进度** 按 22 只宽基共同交易日对齐沪、深、京三市。最新视图只统计到三市均有数据的最后一天，单市先报时保留其记录并列出待更新的市场。复盘时，所选日期的前一交易日是两融数据上限。历史归档没有逐次修订及精确发布时间，复盘仅近似当时可见的信息。
+- **余额与流量** 两融余额等于融资余额加融券余额，单位为亿元。折线取期末值，柱形取相对上期期末的增减。融资买入额、融资偿还额和估算净申赎额分别按期求和。期间缺数时相应累计值留空，基期或期末缺数时不算增减。未完结的周期按已经披露的交易日计。
+- **[宽基对照](https://kim010010110110100101101101.github.io/etf-national-team/?marginFreq=week&marginView=compare#margin)** 以窗口首期前一交易日为共同基期，比较所选余额和 22 只宽基可比份额的累计变化率。对照卡片中的份额、净申赎、沪深 300 和国证芯片均采用两融对应区间。相关系数固定取截至三市完整日最近 60 个交易日的两融余额日增减与宽基可比份额日增减，使用 Pearson 相关，缺少任一日变化时不计算。
+- **解释边界** 融券余额受价格影响，融资买入也可能包含 ETF，不能将两融增减和净申赎额相加。同向或背离只描述同期变化，无法识别交易账户，也不表示次日涨跌方向。
 
 ## 从份额到资金
 
@@ -64,11 +73,11 @@ git remote add origin git@github.com:<your-name>/<repo>.git
 git push -u origin main
 ```
 
-然后到仓库 **Settings → Pages → Build and deployment → Source**，选择 **GitHub Actions**。推送会使用仓库内的数据构建、测试和部署。手动触发和每天 14:13 UTC（北京时间 22:13）还会先刷新数据，给当日净值留出发布时间。
+然后到仓库 **Settings → Pages → Build and deployment → Source**，选择 **GitHub Actions**。推送会使用仓库内的数据构建、测试和部署。手动触发和每天北京时间 22:13 先刷新全部数据，周一至周五北京时间 09:35 另行补查两融数据。实际运行时间取决于 GitHub 调度。
 
 如果不想用 Actions：把 **Source** 设成 **Deploy from a branch**，选 `main` 分支的 `/docs` 目录也能直接托管；两者任选其一。
 
-> `pages.yml` 的 scheduler 会 `npm run refresh`，把新日线、监测数据和已公布的季报更新进 `data/source/` 和 `docs/data/`，再提交并部署。若仓库默认分支不是 `main`，请顺手修改 workflow 的 `branches`。
+> `pages.yml` 按时段运行 `npm run refresh` 或 `npm run refresh:margin`，源数据有变化时提交更新并部署。若仓库默认分支不是 `main`，请修改 workflow 的 `branches`。
 
 ## 更新数据 / 季报校准
 
@@ -83,7 +92,8 @@ npm run build && npm test
 2. 从天天基金 `FundArchivesDatas.aspx?type=gmbd` 拉取 22 只基金的季度「期末总份额 / 期末净资产」。
 3. 从沪深交易所取得半导体样本份额，从东方财富日线取得成交额、半导体价格和指数，从天天基金取得每日单位净值。补录范围为 60 日，额外保留 20 日用于计算放量倍数。
 4. 将短窗口数据按日期合入长期归档。补充深圳对照份额、净值和成交量、分钟成交额、开盘价、分红、公告日及新季报权重。请求失败时保留已知值，缺失项显示待补。新增拆分、合并须核对公告，在 `corporate_actions.json` 录入登记日、除权日、比例和公告 ID。未解释的净值跳变超过 30% 或价格跳变超过 35% 时停止构建，以免发布错误数据。
-5. 更新数据并重新构建网页与离线版。若只需补充监测数据，可运行 `node scripts/refresh.mjs --market-only` 后再运行 `npm run build && npm test`。
+5. 两融数据回查最近 25 个交易日，存在更早缺口时从缺口起补。核对各市场融资余额加融券余额与两融总额、融资买入减偿还与净买入额，合并处理迟报或修订。晚间两融请求失败时保留原归档。
+6. 更新数据并重新构建网页与离线版。单独补两融可运行 `npm run refresh:margin`，单独补监测可运行 `node scripts/refresh.mjs --market-only`，然后运行 `npm run build && npm test`。
 
 **季报校准逻辑**（`docs/assets/history.js`）：
 
@@ -114,6 +124,7 @@ data/source/
   research.json       三年行情归档、分钟汇总、报告公告日与权重、对照样本
   corporate_actions.json 份额生效日、价格除权日、折算比例、现金分红
   market.json         监测用的单位净值、成交额、指数及半导体份额和收盘价
+  margin.json         沪深京每日融资余额、融券余额、融资买入额和融资偿还额（元）
   reports.json        2024Q1 起完整披露的季报期末基金总份额及净资产
   h0_snapshots.json   2024-06-30~2025-12-31 四次 H0 实际披露快照
   constraints.json    14只约束样本的逐季 20% 上限、全流量/固定比例法、披露审计
@@ -123,6 +134,7 @@ docs/
   assets/style.css
   assets/finance.js   份额与价格换算、资金统计、异常分位、事件研究
   assets/history.js   按截至日重建历史序列与披露视图
+  assets/margin.js    两融分期、宽基对照与图表交互
   assets/research.js  资金研究、行业穿透、同指数对照与事件结果
   assets/monitor.js   资金监测、同指数对照、交易明细
   assets/app.js       原生 JS：周期切换 / Canvas 图表 / 弹窗 / 校准
@@ -132,6 +144,7 @@ scripts/
   build.mjs           从 data/source 生成 docs/data（聚合、窗口、校准、约束）
   refresh.mjs         从上游刷新日线 + 季报，然后 build
   market-source.mjs   更新监测数据，按日期补缺
+  margin-source.mjs   按日期及市场核验、合并两融数据
   research-source.mjs 增量更新研究数据与定期报告披露日
   serve.mjs           仅本地预览用的静态文件服务器
   check-browser.mjs   可选的 Chrome headless 交互冒烟测试
@@ -149,6 +162,8 @@ tests/*.test.mjs   数据完整性测试（node:test，无第三方依赖）
 
 
 ## 数据源与边界
+
+- [东方财富融资融券汇总](https://data.eastmoney.com/rzrq/) 提供沪、深、京分市场记录，数据表为 `RPTA_WEB_RZRQ_LSSH`。
 
 - [天天基金历史净值](https://fundf10.eastmoney.com/jjjz_588080.html) 提供单位净值。东方财富日线提供指数、收盘价和成交额。
 

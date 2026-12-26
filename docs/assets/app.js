@@ -1,5 +1,6 @@
 import { initMonitor } from './monitor.js?v=20261226-6';
-import { makeView } from './history.js?v=20261226-6';
+import { makeView } from './history.js?v=20261226-7';
+import { initMargin } from './margin.js?v=20261226-7';
 import { labTable, sourceLink } from './research.js?v=20261226-6';
 
 const FREQ = ['day', 'week', 'month', 'quarter'];
@@ -73,6 +74,7 @@ async function main() {
   const raw = state.data.archive;
   applyQuery();
   bindEvents();
+  const drawMargin = initMargin({ $, fnum, signed, deltaClass, niceStep });
   function selectAsOf(date) {
     const view = makeView(raw, date);
     state.data = view.out;
@@ -87,6 +89,7 @@ async function main() {
     if (!ready && ['v','tr'].includes(state.metric)) state.metric = 's';
     fillStatic();
     renderOverview();
+    drawMargin(view.out.margin);
     renderEtfTable();
     renderCalibration();
     renderSnapshots();
