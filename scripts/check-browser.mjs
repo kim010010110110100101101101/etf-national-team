@@ -12,7 +12,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'etf-national-team-smoke-'));
 const chrome = spawn(CHROME, [
   '--headless=new', '--disable-gpu', '--hide-scrollbars', '--no-first-run', '--no-default-browser-check',
-  `--remote-debugging-port=${PORT}`, `--user-data-dir=${profile}`, '--window-size=1440,1100', URL,
+  `--remote-debugging-port=${PORT}`, `--user-data-dir=${profile}`, '--window-size=1440,1500', URL,
 ], { stdio: 'ignore' });
 let ws;
 let id = 0;
@@ -95,6 +95,33 @@ try {
   assert(base.chartValue === '4,117.24' && base.chartValueUnit === '亿份', 'chart latest value 4,117.24 亿份');
   assert(base.canvas.w > 500 && base.canvas.h > 200, 'canvas rendered at visible size');
 
+  const hover = await evaluate(`(() => {
+    const c = document.getElementById('trendChart');
+    const r = c.getBoundingClientRect();
+    c.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: r.left + r.width * 0.62, clientY: r.top + r.height * 0.45 }));
+    const h = document.getElementById('trendHover');
+    const d = h.getContext('2d').getImageData(0, 0, h.width, h.height).data;
+    let painted = 0;
+    for (let i = 3; i < d.length; i += 4) if (d[i]) painted++;
+    return { index: h.dataset.index, label: h.dataset.label, painted, tip: document.getElementById('chartTooltip').style.display, tipText: document.getElementById('chartTooltip').innerText };
+  })()`);
+  console.log(hover);
+  const hoverShot = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
+  fs.writeFileSync('/tmp/etf_hover_shot.png', Buffer.from(hoverShot.data, 'base64'));
+  assert(hover.index != null && hover.label && hover.painted > 100 && hover.tip === 'block', 'hover shows vertical guide and date badge');
+  assert(hover.tipText.includes(hover.label), 'hover date badge matches tooltip date');
+  const hoverCleared = await evaluate(`(() => {
+    const c = document.getElementById('trendChart');
+    c.dispatchEvent(new PointerEvent('pointerleave'));
+    const h = document.getElementById('trendHover');
+    const d = h.getContext('2d').getImageData(0, 0, h.width, h.height).data;
+    let painted = 0;
+    for (let i = 3; i < d.length; i += 4) if (d[i]) painted++;
+    return { index: h.dataset.index || null, painted, tip: document.getElementById('chartTooltip').style.display };
+  })()`);
+  console.log(hoverCleared);
+  assert(hoverCleared.painted === 0 && !hoverCleared.index && hoverCleared.tip === 'none', 'hover guide clears on pointer leave');
+
   const lineHash = await canvasHash('#trendChart');
   await click('#chartTypeTabs button[data-chart="bar"]');
   await sleep(150);
@@ -133,6 +160,20 @@ try {
   console.log(dialog);
   assert(dialog.open && dialog.title === '沪深300ETF华泰柏瑞', 'ETF dialog opened');
   assert(dialog.stats === 5 && dialog.rows === 12, 'dialog stats and quarterly rows');
+  const dialogHover = await evaluate(`(() => {
+    const c = document.getElementById('dlgChart');
+    const r = c.getBoundingClientRect();
+    c.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: r.left + r.width * 0.35, clientY: r.top + r.height * 0.5 }));
+    const h = document.getElementById('dlgHover');
+    const d = h.getContext('2d').getImageData(0, 0, h.width, h.height).data;
+    let painted = 0;
+    for (let i = 3; i < d.length; i += 4) if (d[i]) painted++;
+    const out = { index: h.dataset.index, label: h.dataset.label, painted, tip: document.getElementById('dlgTooltip').style.display };
+    c.dispatchEvent(new PointerEvent('pointerleave'));
+    return out;
+  })()`);
+  console.log(dialogHover);
+  assert(dialogHover.index != null && dialogHover.label && dialogHover.painted > 100 && dialogHover.tip === 'block', 'dialog chart hover shows guide and date badge');
   const dlgType = await evaluate("({type: window.__APP_STATE__.chartType, pressedLine: document.querySelector('#dlgChartTypeTabs [data-chart=line]').getAttribute('aria-pressed'), pressedBar: document.querySelector('#dlgChartTypeTabs [data-chart=bar]').getAttribute('aria-pressed')})");
   console.log(dlgType);
   assert(dlgType.type === 'bar' && dlgType.pressedBar === 'true' && dlgType.pressedLine === 'false', 'dialog inherits shared bar chart type');

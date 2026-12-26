@@ -222,7 +222,7 @@ function renderOverview() {
   }
   $('chartFoot').innerHTML = `<span>窗口：${w.start} → ${w.end} · ${w.count} ${FUNIT[f]} · 数据截至 ${d.meta.asOf} · ${state.chartType === 'bar' ? '柱状图（0 起）' : '折线图'}</span><span>在图表上滑动查看任意期</span>`;
   $('trendChart').setAttribute('aria-label', `${state.freq === 'day' ? '日' : state.freq === 'week' ? '周' : state.freq === 'month' ? '月' : '季'}频度 ${metric === 'v' ? 'H0固定基准市值' : '上市份额'} · ${state.chartType === 'bar' ? '柱状图' : '折线图'}走势，${w.start} 至 ${w.end}`);
-  drawChart($('trendChart'), pts, { metric, freq: f, chartType: state.chartType, tooltip: $('chartTooltip') });
+  drawChart($('trendChart'), pts, { metric, freq: f, chartType: state.chartType, tooltip: $('chartTooltip'), hoverCanvas: $('trendHover') });
   renderPeriodTable(pts);
 }
 
@@ -345,7 +345,7 @@ function renderDialog() {
   $('dlgTable').classList.toggle('hide-cal', f !== 'quarter');
   $('dlgTableBody').innerHTML = periodRowsHTML(pts, f);
   $('dlgChart').setAttribute('aria-label', `${d.e.name} ${FNAME[f]}频度 · ${state.chartType === 'bar' ? '柱状图' : '折线图'}走势`);
-  drawChart($('dlgChart'), pts, { metric: state.metric, freq: f, chartType: state.chartType, tooltip: $('dlgTooltip') });
+  drawChart($('dlgChart'), pts, { metric: state.metric, freq: f, chartType: state.chartType, tooltip: $('dlgTooltip'), hoverCanvas: $('dlgHover') });
 }
 
 function renderCalibration() {
@@ -438,6 +438,17 @@ function drawChart(canvas, points, opts) {
   canvas.height = Math.round(h * dpr);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, w, h);
+  const hoverCanvas = opts.hoverCanvas || null;
+  let hctx = null;
+  if (hoverCanvas) {
+    hoverCanvas.width = canvas.width;
+    hoverCanvas.height = canvas.height;
+    hctx = hoverCanvas.getContext('2d');
+    hctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    hctx.clearRect(0, 0, w, h);
+    delete hoverCanvas.dataset.index;
+    delete hoverCanvas.dataset.label;
+  }
   if (opts.tooltip) opts.tooltip.style.display = 'none';
   const metric = opts.metric;
   const isBar = opts.chartType === 'bar';
@@ -523,6 +534,52 @@ function drawChart(canvas, points, opts) {
     ctx.textAlign = i === 0 ? 'left' : i === points.length - 1 ? 'right' : 'center';
     ctx.fillText(label, xOf(i), h - pad.b + 8);
   }
+  const clearHoverGuide = () => {
+    if (hctx) hctx.clearRect(0, 0, w, h);
+    if (hoverCanvas) {
+      delete hoverCanvas.dataset.index;
+      delete hoverCanvas.dataset.label;
+    }
+  };
+  const paintHoverGuide = (i) => {
+    if (!hctx) return;
+    hctx.clearRect(0, 0, w, h);
+    const p = points[i];
+    const x = xOf(i);
+    hctx.save();
+    hctx.strokeStyle = 'rgba(' + rgb + ',0.5)';
+    hctx.lineWidth = 1.2;
+    hctx.setLineDash([4, 4]);
+    hctx.beginPath();
+    hctx.moveTo(x, 4);
+    hctx.lineTo(x, h - pad.b);
+    hctx.stroke();
+    hctx.setLineDash([]);
+    if (!isBar) {
+      const y = yOf(data[i]);
+      hctx.beginPath(); hctx.arc(x, y, 8, 0, Math.PI * 2);
+      hctx.fillStyle = 'rgba(' + rgb + ',0.2)'; hctx.fill();
+      hctx.beginPath(); hctx.arc(x, y, 4.3, 0, Math.PI * 2);
+      hctx.fillStyle = color; hctx.fill();
+      hctx.strokeStyle = '#fff'; hctx.lineWidth = 1.6; hctx.stroke();
+    }
+    const label = opts.freq === 'day' ? p.t : p.l;
+    hctx.font = '600 11px -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif';
+    const tw = hctx.measureText(label).width;
+    const bw = tw + 14;
+    const bh = 20;
+    const bx = Math.max(pad.l, Math.min(w - pad.r - bw, x - bw / 2));
+    const by = 3;
+    hctx.beginPath();
+    if (typeof hctx.roundRect === 'function') hctx.roundRect(bx, by, bw, bh, 10);
+    else hctx.rect(bx, by, bw, bh);
+    hctx.fillStyle = '#10283f'; hctx.fill();
+    hctx.fillStyle = '#fff'; hctx.textAlign = 'center'; hctx.textBaseline = 'middle';
+    hctx.fillText(label, bx + bw / 2, by + bh / 2 + 0.5);
+    hoverCanvas.dataset.index = String(i);
+    hoverCanvas.dataset.label = label;
+    hctx.restore();
+  };
   if (opts.tooltip) {
     const tooltip = opts.tooltip;
     const shell = tooltip.parentElement;
@@ -533,6 +590,7 @@ function drawChart(canvas, points, opts) {
       const i = isBar
         ? Math.min(points.length - 1, Math.floor(rel * points.length))
         : Math.max(0, Math.min(points.length - 1, Math.round(rel * (points.length - 1))));
+      paintHoverGuide(i);
       tooltip.innerHTML = tooltipHTML(points[i], opts);
       tooltip.style.display = 'block';
       const sr = shell.getBoundingClientRect();
@@ -547,7 +605,7 @@ function drawChart(canvas, points, opts) {
     };
     canvas.onpointermove = onMove;
     canvas.onpointerdown = onMove;
-    canvas.onpointerleave = () => { tooltip.style.display = 'none'; };
+    canvas.onpointerleave = () => { clearHoverGuide(); tooltip.style.display = 'none'; };
   }
   ctx.restore();
 }

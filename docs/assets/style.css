@@ -118,6 +118,7 @@ button { color: inherit; }
 .metric-pick select:focus-visible, .search-box input:focus-visible { border-color: #6aa7e7; box-shadow: 0 0 0 3px rgba(58,130,208,.12); }
 .chart-shell { position: relative; margin-top: 5px; }
 #trendChart { display: block; width: 100%; height: 420px; }
+.chart-hover-overlay { display: block; position: absolute; inset: 0; width: 100%; height: 100%; z-index: 4; pointer-events: none; }
 .chart-tooltip { display: none; position: absolute; z-index: 10; pointer-events: none; max-width: 285px; background: rgba(15, 36, 58, .96); color: #eaf4fc; border-radius: 12px; padding: 10px 12px; font-size: 11.5px; line-height: 1.65; box-shadow: 0 12px 30px rgba(6, 25, 43, .28); }
 .chart-tooltip strong { color: #fff; font-size: 12.5px; display: block; margin-bottom: 3px; }
 .chart-tooltip .tt-main { color: #8fdcd5; font-weight: 700; }
