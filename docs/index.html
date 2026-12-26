@@ -7,7 +7,7 @@
   <meta name="color-scheme" content="light">
   <title>国家队宽基ETF · 汇金系持仓基准观察</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230b2540'/%3E%3Cpath d='M13 43 26 27l9 10 16-20' fill='none' stroke='%236ed6d1' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='51' cy='17' r='4' fill='%23f5a43d'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="./assets/style.css?v=20261226-9">
+  <link rel="stylesheet" href="./assets/style.css?v=20261226-10">
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主内容</a>
@@ -48,7 +48,6 @@
       <a href="#research">资金分析</a>
       <a href="#alarms">异常交易</a>
       <a href="#peers">指数对照</a>
-      <a href="#exposure">行业穿透</a>
       <a href="#events">事件研究</a>
     </nav>
     <nav class="sub-nav" aria-label="汇金披露" hidden>
@@ -65,12 +64,8 @@
   </div>
   <div class="wrap" id="context">
     <p id="replayInfo" class="callout callout-amber" hidden></p>
-    <div id="filters" data-for="monitor research alarms peers exposure" hidden>
-      <div class="seg" id="scopeTabs" data-for="research alarms" hidden role="group" aria-label="专题研究样本">
-        <button type="button" data-scope="broad" aria-pressed="true">宽基 · 22 只</button>
-        <button type="button" data-scope="chips" aria-pressed="false">半导体 · 7 只</button>
-      </div>
-      <div class="seg seg-compact" id="spanTabs" data-for="monitor peers exposure" hidden role="group" aria-label="最近交易日">
+    <div id="filters" data-for="monitor peers" hidden>
+      <div class="seg seg-compact" id="spanTabs" role="group" aria-label="最近交易日">
         <button data-span="5" aria-pressed="true">5 日</button>
         <button data-span="20" aria-pressed="false">20 日</button>
         <button data-span="60" aria-pressed="false">60 日</button>
@@ -289,7 +284,7 @@
     <section class="panel lab" id="research" hidden>
       <div class="monitor-tools">
         <h2>净流入率与集中度</h2>
-        <span class="footnote">全部样本 · 未剔除前三</span>
+        <span class="footnote">22 只宽基 ETF · 未剔除前三</span>
       </div>
       <div id="rateTable"></div>
       <p class="footnote">净流入率以期初上市份额 × 单位净值为分母。强度为估算净额 / 成交额。CR3 和 HHI 分别为净申购额前三占比与各基金占比平方和，仅对区间净申购为正的基金计算。广度为净申购只数 / 总只数。</p>
@@ -305,7 +300,7 @@
       </div>
     </section>
     <section class="panel lab" id="alarms" hidden>
-      <h2>异常交易与尾盘占比</h2>
+      <h2>宽基 ETF · 异常交易与尾盘占比</h2>
       <p id="alarmSummary" class="sub"></p>
       <div id="alarmTable"></div>
       <p class="footnote">分位对比此前 250 个交易日，Z 值基于成交额自然对数。净赎回和折价仅在当日为负时按反向大小排名。连续天数正为申购，负为赎回。尾盘取 14:30 后六根 5 分钟线占全天 48 根成交额比例，偏离为相对前 20 日均值的百分点差。缺历史盘口价差与盘中 IOPV，收盘折溢价仅作日终观察。</p>
@@ -316,11 +311,6 @@
       <p class="sub" id="groupNote"></p><div id="groupTable"></div>
       <p class="footnote">同步性为组内净申赎方向与组净额同向的只数占比。对照组取同指数候选中与样本单只平均规模及成交额最接近的一只，列出规模差异。候选在 2025 年报前十名持有人中未见汇金，仍可能有未披露持仓。匹配仅供横向比较，不能用来确认买卖主体。</p>
       <details><summary>对照样本与年报来源</summary><p class="footnote" id="controlSources"></p></details>
-    </section>
-    <section class="panel lab" id="exposure" hidden>
-      <h2>半导体重点股 · 披露权重穿透</h2>
-      <p class="sub" id="exposureNote"></p><div id="exposureTable"></div>
-      <p class="footnote">逐日用估算净申赎额 × 截至当日已公告的最近季报前十重仓权重。宽基与行业 ETF 分列，覆盖以有权重且可估算的基金交易日计。未进入前十的股票权重未知，不补零。结果仅为已披露部分的敞口变化估算，未采用每日申赎清单，无法还原股票成交。</p>
     </section>
     <section class="panel lab" id="events" hidden>
       <div class="kicker">事件研究 / 沪深300</div>
@@ -547,7 +537,7 @@
         <div>
           <ul class="source-list">
             <li><a href="https://data.eastmoney.com/rzrq/" target="_blank" rel="noreferrer">东方财富融资融券汇总</a>提供沪深京三市余额及融资买入、偿还额。</li>
-            <li><a href="https://fundf10.eastmoney.com/jjjz_588080.html" target="_blank" rel="noreferrer">天天基金历史净值</a>提供单位净值，东方财富日线提供未复权收盘价、指数及成交额。半导体样本份额直接取自沪深交易所。</li>
+            <li><a href="https://fundf10.eastmoney.com/jjjz_588080.html" target="_blank" rel="noreferrer">天天基金历史净值</a>提供单位净值，东方财富日线提供未复权收盘价、指数及成交额。</li>
             <li><a href="https://github.com/H-Jett/etf-radar" target="_blank" rel="noreferrer">H-Jett/etf-radar</a>：每日 ETF 份额/价格序列、2025 年报持有人 H0 快照。</li>
             <li><a href="https://fund.szse.cn/" target="_blank" rel="noreferrer">深交所基金规模</a>（fund_jjgm） / <a href="https://www.sse.com.cn/" target="_blank" rel="noreferrer">上交所 ETF 规模</a> / <a href="https://quote.eastmoney.com/" target="_blank" rel="noreferrer">东方财富日K</a>：补齐 H-Jett 滞后的深市份额及最新收盘价，重叠日已核对。</li>
             <li><a href="https://fundf10.eastmoney.com/gmbd_510300.html" target="_blank" rel="noreferrer">天天基金「规模变动」</a> 与各基金 2024Q1–2026Q3 定期报告：季报期末基金总份额。</li>
@@ -632,6 +622,6 @@ npm run build</code></pre>
 
   <div id="loadError" class="load-error" hidden></div>
   <noscript><div class="noscript">此页需要 JavaScript 读取静态 JSON 数据。</div></noscript>
-  <script type="module" src="./assets/app.js?v=20261226-9"></script>
+  <script type="module" src="./assets/app.js?v=20261226-10"></script>
 </body>
 </html>

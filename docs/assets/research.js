@@ -1,4 +1,4 @@
-import { basket, families, familyOf, penetration, matchedPeer, eventStudy } from './finance.js?v=20261226-6';
+import { basket, families, familyOf, matchedPeer, eventStudy } from './finance.js?v=20261226-6';
 
 export function labTable(headers, rows) {
   const tr = (values, tag) => '<tr>' + values.map((v,i) =>
@@ -16,7 +16,6 @@ export function renderResearch(t, names, span, { $, fnum, signed, deltaClass, ri
   const pct = n => n == null ? '—' : num(n) + '%';
   const colored = (n,unit='',digits=2) => n == null ? '—' :
     `<span class="${deltaClass(n)}">${signed(n,digits)}${unit}</span>`;
-  const {broad:wideCodes, chips:chipCodes} = t;
   const n = Math.min(span,t.end);
 
   // Each section is independent. Only calculate the visible study.
@@ -90,7 +89,7 @@ export function renderResearch(t, names, span, { $, fnum, signed, deltaClass, ri
 
   if (page === 'peers') {
     $('groupDate').textContent = `${t.dates[t.end-n+1]} 至 ${date} · ${n} 日`;
-    const peers = Object.entries(families).filter(([,group]) => group.every(c => wideCodes.includes(c))).map(([name,group]) => {
+    const peers = Object.entries(families).filter(([,group]) => group.every(c => codes.includes(c))).map(([name,group]) => {
       const b = basket(t,group,n), peer = matchedPeer(t,name,n);
       const same = b.flow ? b.rows.filter(r => Math.sign(r.flow) === Math.sign(b.flow)).length : null;
       return { name, b, peer, same };
@@ -105,18 +104,6 @@ export function renderResearch(t, names, span, { $, fnum, signed, deltaClass, ri
     const sources = Object.entries(t.research.controls).filter(([,c]) => c.report[0] <= date);
     $('controlSources').innerHTML = '同指数内按期初规模及此前 20 日平均成交额的对数距离匹配。对照成交额用新浪日成交量 × 收盘价近似。规模或成交额低于样本平均的 1/4 或高于 4 倍时标记差异大。对照年报在区间开始前未公布、无同指数候选或缺行情时留空。' +
       sources.map(([code,c]) => sourceLink(c.report[1], code+' · '+c.report[0])).join('　');
-  }
-
-  if (page === 'exposure') {
-    const stocks = {'688256':'寒武纪','688981':'中芯国际','688041':'海光信息','688012':'中微公司','688008':'澜起科技'};
-    const exposures = Object.entries(stocks).map(([code,name]) => ({ code,name,
-      wide:penetration(t,wideCodes,code,n), direct:penetration(t,chipCodes,code,n) }));
-    const used = exposures.flatMap(x => [x.wide,x.direct]).filter(x => x.known);
-    $('exposureNote').textContent = `截至 ${date} 的 ${n} 日 · ` + (used.length ?
-      `使用的最早报告期 ${used.map(x=>x.oldest).sort()[0]}，最晚公告 ${used.map(x=>x.latest).sort().at(-1)}。` : '无可用权重或申赎数据。');
-    $('exposureTable').innerHTML = labTable(['个股','7 只行业 ETF（亿元）','覆盖（只日）','22 只宽基（亿元）','覆盖（只日）'],
-      exposures.map(({code,name,wide,direct}) => [name+' · '+code,colored(direct.amount,'',3),direct.known+'/'+direct.possible,
-        colored(wide.amount,'',3),wide.known+'/'+wide.possible]));
   }
 
   if (page === 'events') {

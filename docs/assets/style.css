@@ -610,7 +610,6 @@ body { min-height: 100svh; display: flex; flex-direction: column; }
   .brand-text strong { font-size: 14px; }
   .brand:has(~ .as-of .in-replay) .brand-mark { display: none; }
   #headerAsOf { font-size: 11px; }
-  .view-tools .sub-nav:has(a[href="#events"]) a { padding-inline: 3px; font-size: 11px; }
 }
 
 

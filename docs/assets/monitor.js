@@ -1,6 +1,6 @@
 import { basket, exclude, risk } from './finance.js?v=20261226-6';
-import { renderResearch } from './research.js?v=20261226-9';
-import { saveDashboardURL } from './navigation.js?v=20261226-8';
+import { renderResearch } from './research.js?v=20261226-10';
+import { saveDashboardURL } from './navigation.js?v=20261226-10';
 // Separate from the long-term H0 view. All comparisons use a common trading date.
 export function initMonitor(raw, { $, $$, fnum, signed, deltaClass, selectAsOf, views }) {
   let data, view, list;
@@ -14,8 +14,6 @@ export function initMonitor(raw, { $, $$, fnum, signed, deltaClass, selectAsOf, 
   const total = list => list.every(Number.isFinite) ? list.reduce((a, b) => a + b, 0) : null;
   const params = new URLSearchParams(location.search);
   const dates = raw.daily.dates.slice(1);
-  // The optional industry sample belongs only to the two research views.
-  let researchScope = ['#research','#alarms'].includes(location.hash) && params.get('scope') === 'chips' ? 'chips' : 'broad';
   let span = [5, 20, 60].includes(+params.get('span')) ? +params.get('span') : 5;
   // Non-trading-day links resolve backward only, never to a later session.
   const requested = params.get('date');
@@ -180,28 +178,20 @@ export function initMonitor(raw, { $, $$, fnum, signed, deltaClass, selectAsOf, 
 
   function render() {
     const page = document.documentElement.dataset.view;
-    const scope = page === 'research' || page === 'alarms' ? researchScope : 'broad';
-    // Drop obsolete sector filters from saved monitor/trade links, keeping date and window.
-    const url = new URL(location.href);
-    if (scope === 'chips') url.searchParams.set('scope',scope);
-    else url.searchParams.delete('scope');
-    if (url.searchParams.has('group') && !options[benchmark.selectedIndex].codes) url.searchParams.delete('group');
-    if (url.href !== location.href) saveDashboardURL(url);
     const window = data.broad.days.slice(-span);
     list = exclude(window, method.value);
     $('latestDay').disabled = selected === dates.at(-1);
     const adjustedDate = invalidDate && new URLSearchParams(location.search).get('date') === requested;
     $('replayInfo').hidden = !adjustedDate && selected === dates.at(-1);
     $('replayInfo').textContent = (adjustedDate ? '链接日期无交易记录，已对齐至可用日期。' : '') +
-      (list.length < span && !$('spanTabs').hidden ? '可用历史仅 ' + list.length + ' 日。' : '') +
+      (list.length < span && !$('filters').hidden ? '可用历史仅 ' + list.length + ' 日。' : '') +
       '复盘截至 ' + selected + '，仅计已公布报告。行情使用现有修订数据。';
 
-    for (const b of $$('#scopeTabs button')) b.setAttribute('aria-pressed', String(b.dataset.scope === scope));
     for (const b of $$('#spanTabs button')) b.setAttribute('aria-pressed', String(+b.dataset.span === span));
     dateInput.value = selected;
     if (Object.hasOwn(views,page)) return views[page]();
     if (page === 'trade') return renderTrades();
-    if (page !== 'monitor') return renderResearch(view.t, data[scope].names, span, { $, fnum, signed, deltaClass, risk, page });
+    if (page !== 'monitor') return renderResearch(view.t, data.broad.names, span, { $, fnum, signed, deltaClass, risk, page });
     renderPeriodSummary();
     $('sensitivity').textContent = list.length + ' 日剔除后（亿元）　' +
       ['双向金额','正金额','正份额','全期固定'].map((label,i) =>
@@ -238,12 +228,6 @@ export function initMonitor(raw, { $, $$, fnum, signed, deltaClass, selectAsOf, 
   }
   $('latestDay').onclick = () => selectDate(dates.at(-1));
   method.onchange = update;
-  $('scopeTabs').onclick = ev => {
-    const key = ev.target.dataset.scope;
-    if (!key || key === researchScope) return;
-    researchScope = key;
-    render();
-  };
   $('spanTabs').onclick = ev => {
     if (!ev.target.dataset.span) return;
     span = +ev.target.dataset.span;
@@ -263,6 +247,11 @@ export function initMonitor(raw, { $, $$, fnum, signed, deltaClass, selectAsOf, 
   refreshView();
   setBenchmarks();
   benchmark.selectedIndex = Math.max(0, options.findIndex(g => g.codes && g.index.code === params.get('group')));
+  if (params.has('group') && !options[benchmark.selectedIndex].codes) {
+    const url = new URL(location.href);
+    url.searchParams.delete('group');
+    saveDashboardURL(url);
+  }
   new ResizeObserver(drawComparison).observe($('comparePlot'));
   new ResizeObserver(() => {
     if (!$('research').hidden) $('bubbleSpan').onchange?.();
