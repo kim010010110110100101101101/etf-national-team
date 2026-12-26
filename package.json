@@ -1,0 +1,17 @@
+{
+  "name": "etf-national-team",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "国家队宽基ETF 汇金系持仓基准：纯静态 JSON + Canvas，GitHub Pages 可直接部署",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "preview": "node scripts/serve.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "check:browser": "node scripts/check-browser.mjs",
+    "refresh": "node scripts/refresh.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

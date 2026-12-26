@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="国家队宽基ETF 汇金系持仓基准观察：22只宽基ETF的H0固定基准、日/周/月/季分期、季报校准与20%上限约束。">
+  <meta name="color-scheme" content="light">
+  <title>国家队宽基ETF · 汇金系持仓基准观察</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230b2540'/%3E%3Cpath d='M13 43 26 27l9 10 16-20' fill='none' stroke='%236ed6d1' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='51' cy='17' r='4' fill='%23f5a43d'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./assets/style.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到主内容</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="./" aria-label="回到首页">
+        <span class="brand-mark" aria-hidden="true"><i></i><b></b></span>
+        <span class="brand-text"><strong>国家队宽基ETF</strong><small>汇金系持仓基准</small></span>
+      </a>
+      <nav class="top-nav" aria-label="页面导航">
+        <a href="#trend">走势</a>
+        <a href="#periods">分期</a>
+        <a href="#etfs">ETF</a>
+        <a href="#calibration">季报校准</a>
+        <a href="#method">口径</a>
+      </nav>
+      <div class="as-of"><span class="status-dot" aria-hidden="true"></span>数据截至 <b id="headerAsOf">—</b></div>
+    </div>
+  </header>
+
+  <main id="main" class="wrap">
+    <section class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow">NATIONAL TEAM · BROAD-BASED ETF TRACKER</p>
+        <h1>国家队宽基ETF<br><span>持仓基准观察</span></h1>
+        <p class="lede">以 2025 年报披露的汇金系 H0 为起点，把 22 只宽基 ETF 的每日上市份额、收盘价与季报期末份额放进一条可复核的时间线。</p>
+        <div class="hero-chips">
+          <span>22 只宽基ETF</span>
+          <span id="rangeChip">—</span>
+          <span>纯静态 JSON · GitHub Pages</span>
+        </div>
+      </div>
+      <div class="hero-side">
+        <div class="hero-quote">
+          <span class="quote-mark">“</span>
+          <p>公开数据能验证的是<strong>总份额、H0固定基准和季报约束</strong>，不是 2026 年以后汇金系的实际点位持仓。</p>
+          <span class="quote-attr">本页的读法</span>
+        </div>
+      </div>
+    </section>
+
+    <div class="notice"><strong>先看结论</strong> 默认主图是 <b>H0固定基准市值</b>：2025年末 H0 × 当日收盘价，只随价格变化，不代表实际持仓。季报公布后，季末总份额用「基金总份额」校准；日常日度份额使用「交易所上市份额」。</div>
+
+    <section class="summary-grid" aria-label="核心指标">
+      <article class="stat-card accent-blue">
+        <div class="stat-label">H0 固定基准市值 <span class="info-dot" title="H0 × 当日收盘价；不交易假设">i</span></div>
+        <div class="stat-value"><span id="statH0Value">—</span><span class="unit">亿元</span></div>
+        <p id="statH0ValueSub" class="stat-sub">—</p>
+      </article>
+      <article class="stat-card accent-orange">
+        <div class="stat-label">22只上市份额</div>
+        <div class="stat-value"><span id="statShare">—</span><span class="unit">亿份</span></div>
+        <p id="statShareSub" class="stat-sub">交易所披露的上市份额</p>
+      </article>
+      <article class="stat-card accent-teal">
+        <div class="stat-label">2025年报 H0</div>
+        <div class="stat-value"><span id="statH0">—</span><span class="unit">亿份</span></div>
+        <p id="statH0Sub" class="stat-sub">汇金系 · 2025-12-31</p>
+      </article>
+      <article class="stat-card accent-violet">
+        <div class="stat-label">最新季报校准</div>
+        <div class="stat-value stat-quarter"><span id="statCal">—</span></div>
+        <p id="statCalSub" class="stat-sub">—</p>
+      </article>
+    </section>
+
+    <section class="panel chart-panel" id="trend">
+      <div class="panel-head">
+        <div class="panel-title">
+          <div class="kicker">01 / 走势</div>
+          <h2 id="chartTitle">H0固定基准市值 · 22只宽基合计</h2>
+          <p class="sub" id="chartSub">—</p>
+        </div>
+        <div class="chart-value-box">
+          <div class="eyebrow">期末值</div>
+          <div class="chart-big"><strong id="chartValue">—</strong><span id="chartValueUnit">亿元</span></div>
+          <div id="chartDelta" class="delta">—</div>
+        </div>
+      </div>
+      <div class="toolbar">
+        <div class="seg" id="freqTabs" role="group" aria-label="周期">
+          <button type="button" data-freq="day" aria-pressed="true">日</button>
+          <button type="button" data-freq="week" aria-pressed="false">周</button>
+          <button type="button" data-freq="month" aria-pressed="false">月</button>
+          <button type="button" data-freq="quarter" aria-pressed="false">季</button>
+        </div>
+        <span class="window-badge" id="windowLabel">—</span>
+        <div class="metric-pick">
+          <label for="metricSelect">图表指标</label>
+          <select id="metricSelect" aria-label="图表指标">
+            <option value="v">H0基准市值</option>
+            <option value="s">上市份额</option>
+          </select>
+        </div>
+      </div>
+      <div class="chart-shell" id="trendShell">
+        <canvas id="trendChart" role="img" aria-labelledby="chartTitle">图表需要 JavaScript。</canvas>
+        <div id="chartTooltip" class="chart-tooltip" role="tooltip"></div>
+      </div>
+      <div class="chart-foot" id="chartFoot"></div>
+    </section>
+
+    <section class="panel" id="periods">
+      <div class="panel-head">
+        <div class="panel-title">
+          <div class="kicker">02 / 分期明细</div>
+          <h2>期末数据表</h2>
+          <p class="sub" id="periodsSub">—</p>
+        </div>
+        <span class="count-chip" id="periodCount">—</span>
+      </div>
+      <div class="table-wrap period-wrap">
+        <table class="data-table" id="periodTable">
+          <thead>
+            <tr>
+              <th scope="col">期</th>
+              <th scope="col" class="num">上市份额 <small>亿份</small></th>
+              <th scope="col" class="num">较上期</th>
+              <th scope="col" class="num">H0基准市值 <small>亿元</small></th>
+              <th scope="col" class="num">较上期</th>
+              <th scope="col">季报校准</th>
+            </tr>
+          </thead>
+          <tbody id="periodBody"></tbody>
+        </table>
+      </div>
+      <p class="footnote">展示窗口：日 3个月 · 周 1年 · 月/季 3年。季报校准列仅在季度切页有值；日度份额为交易所上市份额，季报为基金总份额（含场外）。</p>
+    </section>
+
+    <section class="panel" id="etfs">
+      <div class="panel-head">
+        <div class="panel-title">
+          <div class="kicker">03 / ETF 明细</div>
+          <h2>22只宽基ETF · H0基准持仓</h2>
+          <p class="sub">按最新 H0 基准市值排序。点击任意一行，查看单只ETF的日/周/月/季序列。</p>
+        </div>
+        <label class="search-box"><span class="visually-hidden">搜索ETF</span><input id="etfSearch" type="search" placeholder="搜索代码 / 名称" autocomplete="off"></label>
+      </div>
+      <div class="table-wrap etf-wrap">
+        <table class="data-table etf-table" id="etfTable">
+          <thead>
+            <tr>
+              <th scope="col">基金</th>
+              <th scope="col" class="num">H0 <small>亿份</small></th>
+              <th scope="col" class="num">H0基准市值 <small>亿元</small></th>
+              <th scope="col">权重</th>
+              <th scope="col" class="num">最新上市份额 <small>亿份</small></th>
+              <th scope="col" class="num">H0占2025末上市份额</th>
+            </tr>
+          </thead>
+          <tbody id="etfBody"></tbody>
+        </table>
+      </div>
+      <p class="footnote">H0 = 2025年报上市基金前十名持有人中的汇金系账户（汇金投资、汇金资管及汇金资管专户）合计；22只宽基中未发现社保/证金/养老金进入前十。权重按 H0 基准市值计算。点击行可看单只 ETF 的完整序列。</p>
+    </section>
+
+    <section class="panel" id="calibration">
+      <div class="panel-head">
+        <div class="panel-title">
+          <div class="kicker">04 / CALIBRATION</div>
+          <h2>季报校准</h2>
+          <p class="sub">季度报告公布后，用「期末基金份额总额」作为季末官方口径；同时把与交易所上市份额的差记录下来。</p>
+        </div>
+        <div class="cal-latest" id="calLatest">
+          <div class="cal-latest-top"><span class="tag tag-ok" id="calBadge">—</span><span id="calQuarter">—</span></div>
+          <strong id="calLatestTitle">—</strong>
+          <span id="calLatestDetail" class="cal-latest-detail">—</span>
+        </div>
+      </div>
+      <div class="callout callout-amber">
+        <strong>口径差说明</strong>：季报的「期末基金份额总额」是基金总份额（含场外份额）；日度份额是交易所/上市份额。二者不是同一口径，不能相互替代。差异的绝大部分来自 510310 的场外份额；例如 2025年末 510310 基金总份额 659.34 亿份，其中场外约 0.81 亿份，上市份额 658.54 亿份，恰好等于日度值。
+      </div>
+      <div class="table-wrap calib-wrap">
+        <table class="data-table" id="calibrationTable">
+          <thead>
+            <tr>
+              <th scope="col">季度</th>
+              <th scope="col">报告日</th>
+              <th scope="col" class="num">季报基金总份额 <small>亿份</small></th>
+              <th scope="col" class="num">日度上市份额 <small>亿份</small></th>
+              <th scope="col" class="num">差 <small>季报−日度</small></th>
+              <th scope="col" class="num">差异率</th>
+              <th scope="col">状态</th>
+            </tr>
+          </thead>
+          <tbody id="calibrationBody"></tbody>
+        </table>
+      </div>
+      <p class="footnote">校准不修改日度序列；季报总份额作为季末官方口径用于上限与披露检查。差异率 =（季报基金总份额 − 日度上市份额）/ 日度上市份额。2026Q4 尚未披露，表中为待披露。</p>
+    </section>
+
+    <section class="panel" id="snapshots">
+      <div class="panel-head">
+        <div class="panel-title">
+          <div class="kicker">05 / SNAPSHOTS</div>
+          <h2>已披露 H0 快照</h2>
+          <p class="sub">半年报/年报中的实际披露值，而非固定基准推算。2024-06-30 起 22 只全部有记录。</p>
+        </div>
+      </div>
+      <div class="snapshot-grid" id="snapshotGrid"></div>
+      <p class="footnote">H0 合计单位为亿份，市值为披露份额 × 该日收盘价（亿元），占比按当日上市总份额计算。2025-12-31 的 H0 是后续 H0固定基准的基数。</p>
+    </section>
+
+    <section class="panel" id="constraints">
+      <div class="panel-head">
+        <div class="panel-title">
+          <div class="kicker">06 / BOUNDS</div>
+          <h2>公开披露能给出的上界：20% 约束</h2>
+          <p class="sub">NIFD 2026H1 的 14 只样本（含 510230 金融ETF）。上限不是点估计，只能用来排除不可能的全流量归属。</p>
+        </div>
+      </div>
+      <div class="callout callout-red" id="constraintCallout">—</div>
+      <div class="table-wrap">
+        <table class="data-table" id="constraintTable">
+          <thead>
+            <tr>
+              <th scope="col">2026</th>
+              <th scope="col" class="num">14只季报总份额 <small>亿份</small></th>
+              <th scope="col" class="num">账户数×20%上限 <small>亿份</small></th>
+              <th scope="col" class="num">最低减持 <small>亿份</small></th>
+              <th scope="col" class="num">全流量归属汇金 <small>亿份</small></th>
+              <th scope="col" class="num">固定比例法 <small>亿份</small></th>
+              <th scope="col">判断</th>
+            </tr>
+          </thead>
+          <tbody id="constraintBody"></tbody>
+        </table>
+      </div>
+      <div class="constraint-notes">
+        <p><b>账户数口径：</b>按 2025 年报前十大中可见的汇金系账户数×20%；若前十大以外还有账户，上界还会更高。159629 在 2026Q1/H1/Q3 有匿名机构≥20%披露，不能直接套用无披露上限，已从 13 只上限中剔除。</p>
+        <p><b>披露核对：</b>2026Q1 只有 159629 有≥20%披露；H1/Q3 另有多只基金的≥20%披露，类别均为联接基金（非汇金系），不构成汇金账户的例外。Q1 的「全流量归属汇金」1164.76 亿份 > 上限 821.46 亿份，因此不能用全流量法；Q2/Q3 虽未超限，也不能证明它就是实际持仓。</p>
+        <p><b>数据出处：</b>汇金 H0 与 2026 季报披露来自原始公告与 NIFD 报告；样本列表、账户数、逐季上限与披露审计在 <code>data/source/constraints.json</code>。</p>
+      </div>
+    </section>
+
+    <section class="panel method" id="method">
+      <div class="panel-head">
+        <div class="panel-title">
+          <div class="kicker">07 / METHOD</div>
+          <h2>口径、局限与数据来源</h2>
+        </div>
+      </div>
+      <div class="method-grid">
+        <div>
+          <h3>计算口径</h3>
+          <ol class="method-list">
+            <li><b>H0</b> = 2025 年报「上市基金前十名持有人」中的汇金系账户（汇金投资、汇金资管及汇金资管专户）合计。22 只宽基 H0 = <span data-meta="h0Total">—</span> 亿份，约占 2025 年末上市总份额的 <span data-meta="h0Ratio">—</span>%。</li>
+            <li><b>H0 固定基准市值</b> = Σ H0<sub>i</sub> × 当日收盘价<sub>i</sub>。这是「不交易、只随价格」的基准，<b>不是实际持仓</b>；用于展示整个窗口内的价格与规模参照。</li>
+            <li><b>日度上市份额</b> = H-Jett/etf-radar 的交易所每日份额。区间：<span id="methodRange">—</span>。</li>
+            <li><b>季报校准</b> = 季报「期末基金份额总额」与同日上市份额的差。季报是基金总份额（含场外），日度为交易所上市份额；差异主要是 510310 的场外份额。季末的官方口径用季报，日常走势用上市份额。</li>
+            <li><b>20% 上限</b> = Σ min(H0<sub>i</sub>, n<sub>i</sub>×20%×S<sub>季报,i</sub>)，n 为 2025 年报前十大可见的汇金账户数。上限只在季末有效；S≥阈值时才能形成约束。</li>
+            <li><b>为什么没有 2026 年点估计</b>：2026-05-01 起的基金定期报告新规不再要求披露前十大持有人姓名；只有单一投资者≥20%时仍会披露。2026 年的真实持仓没有公开点名数据。</li>
+          </ol>
+        </div>
+        <div>
+          <h3>数据来源</h3>
+          <ul class="source-list">
+            <li><a href="https://github.com/H-Jett/etf-radar" target="_blank" rel="noreferrer">H-Jett/etf-radar</a>：每日 ETF 份额/价格序列、2025 年报持有人 H0 快照。</li>
+            <li><a href="https://fundf10.eastmoney.com/gmbd_510300.html" target="_blank" rel="noreferrer">天天基金「规模变动」</a> 与各基金 2024Q1–2026Q3 定期报告：季报期末基金总份额。</li>
+            <li><a href="http://www.nifd.cn/Uploads/SeriesReport/4836a94b-35cf-4a74-9119-1d0ad7ca2909.pdf" target="_blank" rel="noreferrer">NIFD 2026年上半年股票市场分析报告</a>：14 只约束样本与 20% 上限法。</li>
+            <li>2025 年报 / 2026 季报 / 中报公告原文（第一名持有人、单一投资者≥20%披露）。</li>
+          </ul>
+          <div class="update-box">
+            <h3>更新方式</h3>
+            <p>数据是静态 JSON，无服务器、无 SQLite。新增行情或季报后运行：</p>
+            <pre><code>npm run refresh
+npm run build</code></pre>
+            <p>把 <code>data/source/</code> 与 <code>docs/data/</code> 提交，GitHub Pages 自动部署。最后构建：<span id="buildStamp">—</span></p>
+          </div>
+        </div>
+      </div>
+      <div class="caveat"><strong>边界声明</strong>：本页只把公开数据能确定的部分说清楚：总份额、H0 固定基准、季报差额和 20% 上限。不能从这些数据推出「汇金今天实际持有多少」。任何单点「国家队持仓」数字若无原始披露，均不应写成本页的结论。</div>
+    </section>
+
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <div><strong>国家队宽基ETF · 持仓基准观察</strong><span>公开数据 · 可复核 · 纯静态</span></div>
+      <div class="footer-note">非投资建议 · H0固定基准不是实际持仓</div>
+    </div>
+  </footer>
+
+  <dialog class="etf-dialog" id="etfDialog" aria-labelledby="dlgTitle">
+    <div class="dialog-inner">
+      <div class="dialog-head">
+        <div>
+          <div class="kicker" id="dlgKicker">单只ETF</div>
+          <h2 id="dlgTitle">—</h2>
+          <p class="sub" id="dlgSub">—</p>
+        </div>
+        <button type="button" class="icon-btn" id="dlgClose" aria-label="关闭">×</button>
+      </div>
+      <div class="dialog-stats" id="dialogStats"></div>
+      <div class="toolbar dialog-toolbar">
+        <div class="seg" id="dlgFreqTabs" role="group" aria-label="单只ETF周期">
+          <button type="button" data-freq="day">日</button>
+          <button type="button" data-freq="week">周</button>
+          <button type="button" data-freq="month">月</button>
+          <button type="button" data-freq="quarter">季</button>
+        </div>
+        <span class="window-badge" id="dlgWindow">—</span>
+        <span class="dlg-value" id="dlgValue">—</span>
+      </div>
+      <div class="chart-shell dlg-chart-shell">
+        <canvas id="dlgChart" role="img" aria-label="单只ETF走势"></canvas>
+        <div id="dlgTooltip" class="chart-tooltip" role="tooltip"></div>
+      </div>
+      <div class="table-wrap dlg-table-wrap">
+        <table class="data-table" id="dlgTable">
+          <thead><tr>
+            <th scope="col">期</th><th scope="col" class="num">上市份额 <small>亿份</small></th>
+            <th scope="col" class="num">较上期</th><th scope="col" class="num">H0基准市值 <small>亿元</small></th>
+            <th scope="col" class="num">较上期</th><th scope="col">季报校准</th>
+          </tr></thead>
+          <tbody id="dlgTableBody"></tbody>
+        </table>
+      </div>
+      <p class="footnote">H0 来自 2025 年报；单只 ETF 的 H0 固定基准 = 该 ETF 的 H0 × 当日收盘价。季报总份额只在该季度显示。</p>
+    </div>
+  </dialog>
+
+  <div id="loadError" class="load-error" hidden></div>
+  <noscript><div class="noscript">此页需要 JavaScript 读取静态 JSON 数据。</div></noscript>
+  <script type="module" src="./assets/app.js"></script>
+</body>
+</html>
