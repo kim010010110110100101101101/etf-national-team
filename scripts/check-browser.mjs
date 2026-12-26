@@ -47,6 +47,11 @@ async function click(selector) {
   await sleep(120);
 }
 
+
+async function canvasHash(selector) {
+  const sel = JSON.stringify(selector);
+  return evaluate("(() => { const c = document.querySelector(" + sel + "); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let h = 2166136261; for (let i = 0; i < d.length; i += 97) h = Math.imul(h ^ d[i], 16777619); return h >>> 0; })()");
+}
 try {
   let info = null;
   for (let i = 0; i < 80; i++) {
@@ -67,7 +72,7 @@ try {
   await waitFor("document.documentElement.dataset.ready === 'true'");
   const base = await evaluate(`({
     ready: document.documentElement.dataset.ready, asOf: document.documentElement.dataset.asOf,
-    freq: window.__APP_STATE__.freq, metric: window.__APP_STATE__.metric,
+    freq: window.__APP_STATE__.freq, metric: window.__APP_STATE__.metric, chartType: window.__APP_STATE__.chartType,
     title: document.getElementById('chartTitle').textContent,
     chartValue: document.getElementById('chartValue').textContent,
     chartValueUnit: document.getElementById('chartValueUnit').textContent,
@@ -80,7 +85,7 @@ try {
   })`);
   console.log(base);
   assert(base.ready === 'true', 'app ready');
-  assert(base.freq === 'day' && base.metric === 'v', 'initial state day/value');
+  assert(base.freq === 'day' && base.metric === 'v' && base.chartType === 'line', 'initial state day/value/line');
   assert(base.dayRows === 60, 'daily window has 60 trading days');
   assert(base.etfRows === 22, '22 ETF rows');
   assert(base.calRows === 12, '12 calibration rows');
@@ -88,6 +93,17 @@ try {
   assert(base.constraintRows === 3, '3 constraint rows');
   assert(base.chartValue === '13,278.5', 'chart latest value 13,278.5');
   assert(base.canvas.w > 500 && base.canvas.h > 200, 'canvas rendered at visible size');
+
+  const lineHash = await canvasHash('#trendChart');
+  await click('#chartTypeTabs button[data-chart="bar"]');
+  await sleep(150);
+  const barView = await evaluate(`({type: window.__APP_STATE__.chartType, pressedLine: document.querySelector('#chartTypeTabs button[data-chart="line"]').getAttribute('aria-pressed'), pressedBar: document.querySelector('#chartTypeTabs button[data-chart="bar"]').getAttribute('aria-pressed'), aria: document.getElementById('trendChart').getAttribute('aria-label'), query: location.search})`);
+  console.log(barView);
+  assert(barView.type === 'bar' && barView.pressedLine === 'false' && barView.pressedBar === 'true', 'chart type switch -> bar state');
+  assert(barView.aria.includes('柱状图'), 'chart type switch updates canvas aria-label');
+  assert(/[?&]chart=bar(&|$)/.test(barView.query), 'chart type is written to URL');
+  const barHash = await canvasHash('#trendChart');
+  assert(lineHash !== barHash, 'bar mode re-renders the canvas');
 
   await click('#freqTabs button[data-freq="week"]');
   const week = await evaluate(`({freq: window.__APP_STATE__.freq, rows: document.querySelectorAll('#periodBody tr').length, window: document.getElementById('windowLabel').textContent, title: document.getElementById('chartTitle').textContent})`);
@@ -116,12 +132,34 @@ try {
   console.log(dialog);
   assert(dialog.open && dialog.title === '沪深300ETF华泰柏瑞', 'ETF dialog opened');
   assert(dialog.stats === 5 && dialog.rows === 12, 'dialog stats and quarterly rows');
+  const dlgType = await evaluate("({type: window.__APP_STATE__.chartType, pressedLine: document.querySelector('#dlgChartTypeTabs [data-chart=line]').getAttribute('aria-pressed'), pressedBar: document.querySelector('#dlgChartTypeTabs [data-chart=bar]').getAttribute('aria-pressed')})");
+  console.log(dlgType);
+  assert(dlgType.type === 'bar' && dlgType.pressedBar === 'true' && dlgType.pressedLine === 'false', 'dialog inherits shared bar chart type');
   await click('#dlgFreqTabs button[data-freq="month"]');
   assert(await evaluate("document.querySelectorAll('#dlgTableBody tr').length") === 36, 'dialog month switch -> 36 rows');
+  const dlgBarHash = await canvasHash('#dlgChart');
+  await click('#dlgChartTypeTabs button[data-chart="line"]');
+  await sleep(150);
+  const dlgAfter = await evaluate(`({type: window.__APP_STATE__.chartType, dlgLine: document.querySelector('#dlgChartTypeTabs [data-chart=line]').getAttribute('aria-pressed'), mainLine: document.querySelector('#chartTypeTabs [data-chart=line]').getAttribute('aria-pressed'), query: location.search})`);
+  console.log(dlgAfter);
+  assert(dlgAfter.type === 'line' && dlgAfter.dlgLine === 'true' && dlgAfter.mainLine === 'true', 'dialog chart type toggle updates both controls');
+  assert(/[?&]chart=line(&|$)/.test(dlgAfter.query), 'dialog chart type is written to URL');
+  const dlgLineHash = await canvasHash('#dlgChart');
+  assert(dlgBarHash !== dlgLineHash, 'dialog chart type switch re-renders the canvas');
   const shot = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
   fs.writeFileSync('/tmp/etf_dialog_shot.png', Buffer.from(shot.data, 'base64'));
   await click('#dlgClose');
   assert(await evaluate("!document.getElementById('etfDialog').open && !window.__APP_STATE__.dlg"), 'dialog closed and state cleared');
+  const reloadUrl = new globalThis.URL(URL);
+  reloadUrl.searchParams.set('freq', 'day');
+  reloadUrl.searchParams.set('metric', 's');
+  reloadUrl.searchParams.set('chart', 'bar');
+  await send('Page.navigate', { url: reloadUrl.href });
+  await sleep(200);
+  await waitFor("window.__APP_STATE__ && window.__APP_STATE__.chartType === 'bar' && document.getElementById('chartTitle').textContent.startsWith('上市份额')");
+  const reloaded = await evaluate(`({type: window.__APP_STATE__.chartType, metric: window.__APP_STATE__.metric, barPressed: document.querySelector('#chartTypeTabs [data-chart=bar]').getAttribute('aria-pressed'), rows: document.querySelectorAll('#periodBody tr').length})`);
+  console.log(reloaded);
+  assert(reloaded.type === 'bar' && reloaded.metric === 's' && reloaded.barPressed === 'true' && reloaded.rows === 60, 'URL query restores chart type and metric');
   assert(runtimeErrors.length === 0, 'no runtime exceptions: ' + runtimeErrors.slice(0,3).join(' || '));
   ok = true;
 } catch (err) {

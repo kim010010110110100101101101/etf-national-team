@@ -95,12 +95,21 @@
           <button type="button" data-freq="quarter" aria-pressed="false">季</button>
         </div>
         <span class="window-badge" id="windowLabel">—</span>
-        <div class="metric-pick">
-          <label for="metricSelect">图表指标</label>
-          <select id="metricSelect" aria-label="图表指标">
-            <option value="v">H0基准市值</option>
-            <option value="s">上市份额</option>
-          </select>
+        <div class="chart-options">
+          <div class="metric-pick">
+            <label for="metricSelect">图表指标</label>
+            <select id="metricSelect" aria-label="图表指标">
+              <option value="v">H0基准市值</option>
+              <option value="s">上市份额</option>
+            </select>
+          </div>
+          <div class="metric-pick chart-type-pick">
+            <span id="chartTypeLabel">图表类型</span>
+            <div class="seg seg-compact" id="chartTypeTabs" role="group" aria-labelledby="chartTypeLabel">
+              <button type="button" data-chart="line" aria-pressed="true" aria-label="折线图">折线</button>
+              <button type="button" data-chart="bar" aria-pressed="false" aria-label="柱状图">柱状</button>
+            </div>
+          </div>
         </div>
       </div>
       <div class="chart-shell" id="trendShell">
@@ -310,6 +319,12 @@ npm run build</code></pre>
           <button type="button" data-freq="quarter">季</button>
         </div>
         <span class="window-badge" id="dlgWindow">—</span>
+        <div class="metric-pick chart-type-pick">
+          <div class="seg seg-compact" id="dlgChartTypeTabs" role="group" aria-label="图表类型">
+            <button type="button" data-chart="line" aria-pressed="true" aria-label="折线图">折线</button>
+            <button type="button" data-chart="bar" aria-pressed="false" aria-label="柱状图">柱状</button>
+          </div>
+        </div>
         <span class="dlg-value" id="dlgValue">—</span>
       </div>
       <div class="chart-shell dlg-chart-shell">

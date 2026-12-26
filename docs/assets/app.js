@@ -5,7 +5,7 @@ const METRIC = {
   v: { unit: '亿元', digits: 1 },
   s: { unit: '亿份', digits: 2 },
 };
-const state = { data: null, freq: 'day', metric: 'v', etfSearch: '', dlg: null };
+const state = { data: null, freq: 'day', metric: 'v', chartType: 'line', etfSearch: '', dlg: null };
 const byCode = new Map();
 let maxWeight = 1;
 let resizeTimer = null;
@@ -85,6 +85,8 @@ function applyQuery() {
   if (FREQ.includes(f)) state.freq = f;
   const m = q.get('metric');
   if (m === 'v' || m === 's') state.metric = m;
+  const c = q.get('chart');
+  if (c === 'line' || c === 'bar') state.chartType = c;
 }
 
 function syncURL() {
@@ -92,8 +94,15 @@ function syncURL() {
     const u = new URL(location.href);
     u.searchParams.set('freq', state.freq);
     u.searchParams.set('metric', state.metric);
+    u.searchParams.set('chart', state.chartType);
     history.replaceState(null, '', u);
   } catch (_) { /* file:// or restricted context; ignore */ }
+}
+
+function syncChartTypeControls() {
+  for (const b of $$('#chartTypeTabs button, #dlgChartTypeTabs button')) {
+    b.setAttribute('aria-pressed', String(b.dataset.chart === state.chartType));
+  }
 }
 
 function fillStatic() {
@@ -140,6 +149,13 @@ function bindEvents() {
     syncURL();
     renderOverview();
   });
+  $('chartTypeTabs').addEventListener('click', (ev) => {
+    const b = ev.target.closest('button[data-chart]');
+    if (!b || state.chartType === b.dataset.chart) return;
+    state.chartType = b.dataset.chart;
+    syncURL();
+    renderOverview();
+  });
   $('etfSearch').addEventListener('input', (ev) => {
     state.etfSearch = ev.target.value;
     renderEtfTable();
@@ -162,6 +178,14 @@ function bindEvents() {
     state.dlg.freq = b.dataset.freq;
     renderDialog();
   });
+  $('dlgChartTypeTabs').addEventListener('click', (ev) => {
+    const b = ev.target.closest('button[data-chart]');
+    if (!b || !state.dlg || state.chartType === b.dataset.chart) return;
+    state.chartType = b.dataset.chart;
+    syncURL();
+    renderOverview();
+    renderDialog();
+  });
   window.addEventListener('resize', () => {
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(() => { if (state.data) { renderOverview(); if (state.dlg) renderDialog(); } }, 130);
@@ -177,6 +201,7 @@ function renderOverview() {
   const metric = state.metric;
   const mcfg = METRIC[metric];
   for (const b of $$('#freqTabs button')) b.setAttribute('aria-pressed', String(b.dataset.freq === f));
+  syncChartTypeControls();
   $('metricSelect').value = metric;
   $('windowLabel').textContent = `${FNAME[f]} · ${w.label} · ${w.start} → ${w.end} · ${w.count} ${FUNIT[f]}`;
   $('chartTitle').textContent = metric === 'v' ? 'H0固定基准市值 · 22只宽基合计' : '上市份额 · 22只宽基合计';
@@ -195,9 +220,9 @@ function renderOverview() {
     const pctText = pct == null ? '' : `（${pct > 0 ? '+' : ''}${pct.toFixed(2)}%）`;
     $('chartDelta').innerHTML = `较上期 <b class="${deltaClass(delta)}">${signed(delta, mcfg.digits)} ${mcfg.unit}</b>${pctText}`;
   }
-  $('chartFoot').innerHTML = `<span>窗口：${w.start} → ${w.end} · ${w.count} ${FUNIT[f]} · 数据截至 ${d.meta.asOf}</span><span>在图表上滑动查看任意期</span>`;
-  $('trendChart').setAttribute('aria-label', `${state.freq === 'day' ? '日' : state.freq === 'week' ? '周' : state.freq === 'month' ? '月' : '季'}频度 ${metric === 'v' ? 'H0固定基准市值' : '上市份额'}走势，${w.start} 至 ${w.end}`);
-  drawLineChart($('trendChart'), pts, { metric, freq: f, tooltip: $('chartTooltip') });
+  $('chartFoot').innerHTML = `<span>窗口：${w.start} → ${w.end} · ${w.count} ${FUNIT[f]} · 数据截至 ${d.meta.asOf} · ${state.chartType === 'bar' ? '柱状图（0 起）' : '折线图'}</span><span>在图表上滑动查看任意期</span>`;
+  $('trendChart').setAttribute('aria-label', `${state.freq === 'day' ? '日' : state.freq === 'week' ? '周' : state.freq === 'month' ? '月' : '季'}频度 ${metric === 'v' ? 'H0固定基准市值' : '上市份额'} · ${state.chartType === 'bar' ? '柱状图' : '折线图'}走势，${w.start} 至 ${w.end}`);
+  drawChart($('trendChart'), pts, { metric, freq: f, chartType: state.chartType, tooltip: $('chartTooltip') });
   renderPeriodTable(pts);
 }
 
@@ -313,13 +338,14 @@ function renderDialog() {
   const w = state.data.windows[f];
   const pts = d.data.series[f];
   for (const b of $$('#dlgFreqTabs button')) b.setAttribute('aria-pressed', String(b.dataset.freq === f));
+  syncChartTypeControls();
   $('dlgWindow').textContent = `${FNAME[f]} · ${w.label} · ${w.start} → ${w.end} · ${w.count} ${FUNIT[f]}`;
   const last = pts[pts.length - 1];
   $('dlgValue').textContent = `H0基准市值 ${fnum(last.v, 1)} 亿元 · 上市份额 ${fnum(last.s, 2)} 亿份`;
   $('dlgTable').classList.toggle('hide-cal', f !== 'quarter');
   $('dlgTableBody').innerHTML = periodRowsHTML(pts, f);
-  $('dlgChart').setAttribute('aria-label', `${d.e.name} ${FNAME[f]}频度走势`);
-  drawLineChart($('dlgChart'), pts, { metric: state.metric, freq: f, tooltip: $('dlgTooltip') });
+  $('dlgChart').setAttribute('aria-label', `${d.e.name} ${FNAME[f]}频度 · ${state.chartType === 'bar' ? '柱状图' : '折线图'}走势`);
+  drawChart($('dlgChart'), pts, { metric: state.metric, freq: f, chartType: state.chartType, tooltip: $('dlgTooltip') });
 }
 
 function renderCalibration() {
@@ -402,7 +428,7 @@ function tooltipHTML(p, opts) {
   return s;
 }
 
-function drawLineChart(canvas, points, opts) {
+function drawChart(canvas, points, opts) {
   if (!canvas || !points || !points.length) return;
   const ctx = canvas.getContext('2d');
   const w = canvas.clientWidth, h = canvas.clientHeight;
@@ -414,20 +440,23 @@ function drawLineChart(canvas, points, opts) {
   ctx.clearRect(0, 0, w, h);
   if (opts.tooltip) opts.tooltip.style.display = 'none';
   const metric = opts.metric;
+  const isBar = opts.chartType === 'bar';
   const color = metric === 'v' ? '#2369bd' : '#cf7716';
   const rgb = metric === 'v' ? '35,105,189' : '207,119,22';
   const data = points.map((p) => p[metric]);
-  let loData = Math.min(...data), hiData = Math.max(...data);
-  if (loData === hiData) { loData -= 1; hiData += 1; }
+  let loData = isBar ? 0 : Math.min(...data);
+  let hiData = Math.max(...data);
+  if (loData === hiData) { hiData += 1; if (!isBar) loData -= 1; }
   const step = niceStep(hiData - loData, h < 340 ? 4 : 5);
-  let lo = Math.floor(loData / step) * step;
+  let lo = isBar ? 0 : Math.floor(loData / step) * step;
   let hi = Math.ceil(hiData / step) * step;
   if (hi <= lo) hi = lo + step;
   const compact = w < 600;
   const pad = { l: compact ? 46 : 62, r: 16, t: 26, b: 30 };
   const plotW = w - pad.l - pad.r;
   const plotH = h - pad.t - pad.b;
-  const xOf = (i) => pad.l + (points.length === 1 ? plotW / 2 : (i / (points.length - 1)) * plotW);
+  const band = plotW / points.length;
+  const xOf = isBar ? (i) => pad.l + (i + 0.5) * band : (i) => pad.l + (points.length === 1 ? plotW / 2 : (i / (points.length - 1)) * plotW);
   const yOf = (v) => pad.t + (hi - v) / (hi - lo) * plotH;
   ctx.save();
   ctx.font = '11px -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif';
@@ -443,25 +472,43 @@ function drawLineChart(canvas, points, opts) {
   }
   ctx.strokeStyle = '#cbd8e6';
   ctx.beginPath(); ctx.moveTo(pad.l, h - pad.b); ctx.lineTo(w - pad.r, h - pad.b); ctx.stroke();
-  if (points.length > 1) {
-    const grad = ctx.createLinearGradient(0, pad.t, 0, h - pad.b);
-    grad.addColorStop(0, `rgba(${rgb},0.19)`);
-    grad.addColorStop(1, `rgba(${rgb},0.01)`);
-    ctx.beginPath(); ctx.moveTo(xOf(0), h - pad.b);
-    for (let i = 0; i < points.length; i++) ctx.lineTo(xOf(i), yOf(data[i]));
-    ctx.lineTo(xOf(points.length - 1), h - pad.b); ctx.closePath();
-    ctx.fillStyle = grad; ctx.fill();
-  }
-  ctx.beginPath();
-  for (let i = 0; i < points.length; i++) { const x = xOf(i), y = yOf(data[i]); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
-  ctx.strokeStyle = color; ctx.lineWidth = 2.5; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.stroke();
-  const showAll = points.length <= 24;
-  for (let i = 0; i < points.length; i++) {
-    const p = points[i]; const isLast = i === points.length - 1;
-    if (!(showAll || isLast || (p.cal && opts.freq === 'quarter'))) continue;
-    ctx.beginPath(); ctx.arc(xOf(i), yOf(data[i]), isLast ? 4.2 : 3, 0, Math.PI * 2);
-    ctx.fillStyle = color; ctx.fill();
-    if (p.cal && opts.freq === 'quarter') { ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke(); }
+  if (isBar) {
+    const barW = Math.max(1.4, Math.min(34, band * 0.66));
+    for (let i = 0; i < points.length; i++) {
+      const x = xOf(i) - barW / 2;
+      const bottom = h - pad.b;
+      const bh = Math.max(0.6, bottom - yOf(data[i]));
+      ctx.fillStyle = 'rgba(' + rgb + ', ' + (i === points.length - 1 ? 0.96 : 0.68) + ')';
+      ctx.beginPath();
+      if (typeof ctx.roundRect === 'function') {
+        const r = Math.min(3, barW / 2);
+        ctx.roundRect(x, bottom - bh, barW, bh, [r, r, 0, 0]);
+      } else {
+        ctx.rect(x, bottom - bh, barW, bh);
+      }
+      ctx.fill();
+    }
+  } else {
+    if (points.length > 1) {
+      const grad = ctx.createLinearGradient(0, pad.t, 0, h - pad.b);
+      grad.addColorStop(0, 'rgba(' + rgb + ',0.19)');
+      grad.addColorStop(1, 'rgba(' + rgb + ',0.01)');
+      ctx.beginPath(); ctx.moveTo(xOf(0), h - pad.b);
+      for (let i = 0; i < points.length; i++) ctx.lineTo(xOf(i), yOf(data[i]));
+      ctx.lineTo(xOf(points.length - 1), h - pad.b); ctx.closePath();
+      ctx.fillStyle = grad; ctx.fill();
+    }
+    ctx.beginPath();
+    for (let i = 0; i < points.length; i++) { const x = xOf(i), y = yOf(data[i]); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
+    ctx.strokeStyle = color; ctx.lineWidth = 2.5; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.stroke();
+    const showAll = points.length <= 24;
+    for (let i = 0; i < points.length; i++) {
+      const p = points[i]; const isLast = i === points.length - 1;
+      if (!(showAll || isLast || (p.cal && opts.freq === 'quarter'))) continue;
+      ctx.beginPath(); ctx.arc(xOf(i), yOf(data[i]), isLast ? 4.2 : 3, 0, Math.PI * 2);
+      ctx.fillStyle = color; ctx.fill();
+      if (p.cal && opts.freq === 'quarter') { ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke(); }
+    }
   }
   const tickN = compact ? 3 : 5;
   const tickSet = new Set();
@@ -482,8 +529,10 @@ function drawLineChart(canvas, points, opts) {
     const onMove = (ev) => {
       const rect = canvas.getBoundingClientRect();
       const mx = ev.clientX - rect.left;
-      const rel = points.length === 1 ? 0 : (mx - pad.l) / plotW;
-      const i = Math.max(0, Math.min(points.length - 1, Math.round(Math.min(1, Math.max(0, rel)) * (points.length - 1))));
+      const rel = Math.min(1, Math.max(0, (mx - pad.l) / plotW));
+      const i = isBar
+        ? Math.min(points.length - 1, Math.floor(rel * points.length))
+        : Math.max(0, Math.min(points.length - 1, Math.round(rel * (points.length - 1))));
       tooltip.innerHTML = tooltipHTML(points[i], opts);
       tooltip.style.display = 'block';
       const sr = shell.getBoundingClientRect();
