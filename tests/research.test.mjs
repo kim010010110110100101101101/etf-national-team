@@ -89,8 +89,15 @@ test('risk ranks and closing activity require complete prior data', () => {
   const data = last.t.funds['510300'];
   assert.equal(risk(data.slice(0,250)).volumeRank,null);
   assert.ok(Number.isFinite(risk(data).z));
-  assert.ok(Number.isFinite(risk(data).tailDiff));
-  assert.equal(risk(data.slice(0,-12)).tailDiff,null);
+  // Online backfills can extend actual minute history. Control missingness in
+  // the fixture rather than relying on the first recorded date staying fixed.
+  const complete = data.slice(-21);
+  const avg = total(complete.slice(0,-1).map(r=>r.tail))/20;
+  assert.ok(complete.every(r=>Number.isFinite(r.tail)));
+  near(risk(complete).tailDiff,complete.at(-1).tail-avg);
+  assert.equal(risk(complete.slice(1)).tailDiff,null);
+  assert.equal(risk(complete.with(5,{...complete[5],tail:null})).tailDiff,null);
+  assert.equal(risk(complete.with(-1,{...complete.at(-1),tail:null})).tailDiff,null);
   const bars = Array.from({length:48},(_,i)=>{
     const m = (i<24 ? 570 : 660) + (i+1)*5;
     return ['2026-12-25 '+String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'),0,0,10];
