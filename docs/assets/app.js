@@ -5,7 +5,7 @@ const METRIC = {
   v: { unit: '亿元', digits: 1 },
   s: { unit: '亿份', digits: 2 },
 };
-const state = { data: null, freq: 'day', metric: 'v', chartType: 'line', etfSearch: '', dlg: null };
+const state = { data: null, freq: 'day', metric: 's', chartType: 'line', etfSearch: '', dlg: null };
 const byCode = new Map();
 let maxWeight = 1;
 let resizeTimer = null;

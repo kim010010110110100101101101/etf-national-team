@@ -85,13 +85,13 @@ try {
   })`);
   console.log(base);
   assert(base.ready === 'true', 'app ready');
-  assert(base.freq === 'day' && base.metric === 'v' && base.chartType === 'line', 'initial state day/value/line');
+  assert(base.freq === 'day' && base.metric === 's' && base.chartType === 'line', 'initial state day/share/line');
   assert(base.dayRows === 60, 'daily window has 60 trading days');
   assert(base.etfRows === 22, '22 ETF rows');
   assert(base.calRows === 12, '12 calibration rows');
   assert(base.snapshotCards === 4, '4 disclosed H0 snapshots');
   assert(base.constraintRows === 3, '3 constraint rows');
-  assert(base.chartValue === '13,278.5', 'chart latest value 13,278.5');
+  assert(base.chartValue === '4,117.24' && base.chartValueUnit === '亿份', 'chart latest value 4,117.24 亿份');
   assert(base.canvas.w > 500 && base.canvas.h > 200, 'canvas rendered at visible size');
 
   const lineHash = await canvasHash('#trendChart');

@@ -49,7 +49,7 @@
       </div>
     </section>
 
-    <div class="notice"><strong>先看结论</strong> 默认主图是 <b>H0固定基准市值</b>：2025年末 H0 × 当日收盘价，只随价格变化，不代表实际持仓。季报公布后，季末总份额用「基金总份额」校准；日常日度份额使用「交易所上市份额」。</div>
+    <div class="notice"><strong>先看结论</strong> 默认主图是 <b>上市份额</b>（交易所每日披露，不含场外）。可在「图表指标」切换到 H0固定基准市值：2025年末 H0 × 当日收盘价，只随价格变化，不代表实际持仓。季报公布后，季末总份额用「基金总份额」校准。</div>
 
     <section class="summary-grid" aria-label="核心指标">
       <article class="stat-card accent-blue">
@@ -78,12 +78,12 @@
       <div class="panel-head">
         <div class="panel-title">
           <div class="kicker">01 / 走势</div>
-          <h2 id="chartTitle">H0固定基准市值 · 22只宽基合计</h2>
+          <h2 id="chartTitle">上市份额 · 22只宽基合计</h2>
           <p class="sub" id="chartSub">—</p>
         </div>
         <div class="chart-value-box">
           <div class="eyebrow">期末值</div>
-          <div class="chart-big"><strong id="chartValue">—</strong><span id="chartValueUnit">亿元</span></div>
+          <div class="chart-big"><strong id="chartValue">—</strong><span id="chartValueUnit">亿份</span></div>
           <div id="chartDelta" class="delta">—</div>
         </div>
       </div>
@@ -99,8 +99,8 @@
           <div class="metric-pick">
             <label for="metricSelect">图表指标</label>
             <select id="metricSelect" aria-label="图表指标">
+              <option value="s" selected>上市份额</option>
               <option value="v">H0基准市值</option>
-              <option value="s">上市份额</option>
             </select>
           </div>
           <div class="metric-pick chart-type-pick">
