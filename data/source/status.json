@@ -1,6 +1,14 @@
 {
-  "checkedAt": "2026-12-26T16:34:25.955Z",
-  "fullAt": "2026-12-26T16:34:25.955Z",
+  "checkedAt": "2026-12-26T16:41:26.351Z",
+  "fullAt": "2026-12-26T16:41:26.351Z",
+  "coverage": {
+    "date": "2026-12-25",
+    "total": 22,
+    "direct": 19,
+    "mirror": 0,
+    "preOpen": 0,
+    "verified": 19
+  },
   "runner": "GitHub Actions",
   "checkedOn": "2026-12-27",
   "expected": "2026-12-25",
@@ -10,8 +18,8 @@
     {
       "label": "上市份额与收盘价",
       "asOf": "2026-12-25",
-      "state": "待核实",
-      "detail": "22 只宽基"
+      "state": "归档",
+      "detail": "直接取得 19 只 · 沿用归档 3 只"
     },
     {
       "label": "单位净值",
@@ -56,22 +64,13 @@
       "detail": "按完整披露季度"
     }
   ],
-  "alerts": [
-    "未能重新核实全部宽基份额与收盘价"
-  ],
+  "alerts": [],
   "issues": [
-    "2026-12-23 份额或收盘价缺失 159629、159845、159901、159915、159919、159922、159952、159977",
-    "2026-12-24 份额或收盘价缺失 159629、159845、159901、159915、159919、159922、159952、159977",
-    "2026-12-25 份额或收盘价缺失 159629、159845、159901、159915、159919、159922、159952、159977",
-    "已请求 ETF Radar 备份 · 8 只",
-    "深交所 159629 https://www.szse.cn ETIMEDOUT / https://fund.szse.cn ETIMEDOUT",
-    "深交所 159845 https://www.szse.cn ETIMEDOUT / https://fund.szse.cn ETIMEDOUT",
-    "深交所 159901 https://www.szse.cn ETIMEDOUT / https://fund.szse.cn ETIMEDOUT",
-    "深交所 159915 https://www.szse.cn ETIMEDOUT / https://fund.szse.cn ETIMEDOUT",
-    "深交所 159919 https://www.szse.cn ETIMEDOUT / https://fund.szse.cn ETIMEDOUT",
-    "深交所 159922 https://www.szse.cn ETIMEDOUT / https://fund.szse.cn ETIMEDOUT",
-    "深交所 159952 https://www.szse.cn ETIMEDOUT / https://fund.szse.cn ETIMEDOUT",
-    "深交所 159977 https://www.szse.cn ETIMEDOUT / https://fund.szse.cn ETIMEDOUT",
-    "深交所日历 ETIMEDOUT"
+    "2026-12-25 沿用已核实归档 159629、159845、159901",
+    "已请求 ETF Radar 备份 · 3 只",
+    "深交所历史份额接口部分不可用",
+    "深交所日历 ETIMEDOUT",
+    "腾讯次日盘前份额核对 · 3 只",
+    "行情已启用备用来源 · 新浪日线、腾讯分时"
   ]
 }
