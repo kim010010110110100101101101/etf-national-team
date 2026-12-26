@@ -149,6 +149,7 @@ async function main() {
   let daily = read('daily');
   const marginOnly = process.argv.includes('--margin-only') && target.expected === daily.end &&
     !previous.alerts?.length && !!previous.fullAt;
+  const coverage = marginOnly ? previous.coverage : {};
   if (!marginOnly) {
     const cohort = read('etfs');
     try {
@@ -166,7 +167,7 @@ async function main() {
     const fetchPreOpen = codes => fetchText('https://qt.gtimg.cn/q='+codes.map(c=>'sz'+c).join(','),
       {headers:{'User-Agent':BROWSER_UA,Referer:'https://gu.qq.com/'}});
     daily = await refreshDaily({old:daily,etfs,target,fetchSseShares,fetchSzseShareHistory,
-      fetchCloses,fetchJSON,fetchPreOpen,mapLimit,warn});
+      fetchCloses,fetchJSON,fetchPreOpen,mapLimit,warn,coverage});
     console.log('Daily through',daily.end, 'target',target.expected);
     const actions = read('corporate_actions');
     await updateMarket({daily, etfs, file:file('market'), fetchJSON, mapLimit, ua:BROWSER_UA, actions, warn, quotes});
@@ -181,12 +182,12 @@ async function main() {
     save('meta',{...read('meta'),as_of:daily.end},2);
     await refreshReports(etfs.map(e=>e.code));
   } else {
-    issues.push(...(previous.issues || []).filter(s=>!['沪深京两融','深交所日历','上交所日历'].includes(s)));
+    issues.push(...(previous.issues || []).filter(s=>!/^沪深京两融|^深交所日历|^上交所日历/.test(s)));
   }
   try { await refreshMargin({file:file('margin'),dates:daily.dates,fetchJSON,ua:BROWSER_UA}); }
   catch (err) { warn('沪深京两融',err); }
   const health = assess({daily,research:read('research'),margin:read('margin'),reports:read('reports'),
-    target,issues,checkedAt,fullAt:marginOnly ? previous.fullAt : checkedAt});
+    target,coverage,issues,checkedAt,fullAt:marginOnly ? previous.fullAt : checkedAt});
   save('status',health,2);
   reportHealth(health);
   if (!process.argv.includes('--source-only')) {

@@ -71,7 +71,7 @@ export function previousCloseShares(text, codes, sessions) {
 }
 
 export async function refreshDaily({ old, etfs, target, fetchSseShares, fetchSzseShareHistory,
-  fetchCloses, fetchJSON, fetchPreOpen, mapLimit, warn }) {
+  fetchCloses, fetchJSON, fetchPreOpen, mapLimit, warn, coverage = {} }) {
   const end = target.expected, start = old.dates.at(-3);
   if (!target.sessions?.includes(old.end)) {
     warn('缺少与上次收盘日重叠的交易日历');
@@ -79,6 +79,8 @@ export async function refreshDaily({ old, etfs, target, fetchSseShares, fetchSzs
   }
   const wanted = target.sessions.filter(d => d >= start && d <= end);
   const shares = {}, prices = {};
+  coverage.date = end;
+  coverage.total = etfs.length;
   const safe = async (label, fn) => {
     try { return await fn(); } catch (e) { warn(label,e); return new Map(); }
   };
@@ -100,6 +102,7 @@ export async function refreshDaily({ old, etfs, target, fetchSseShares, fetchSzs
   const valid = x => Number.isFinite(x) && x > 0;
   const complete = (c,d) => valid(shares[c].get(d)) && valid(prices[c]?.get(d));
   const base = 'https://raw.githubusercontent.com/H-Jett/etf-radar/main/docs/data';
+  coverage.direct = etfs.filter(e=>complete(e.code,end)).length;
   const missing = etfs.filter(({code}) => wanted.some(d => !complete(code,d)));
   if (missing.length) {
     warn('已请求 ETF Radar 备份 · '+missing.length+' 只');
@@ -117,6 +120,7 @@ export async function refreshDaily({ old, etfs, target, fetchSseShares, fetchSzs
       }
     });
   }
+  coverage.mirror = etfs.filter(e=>complete(e.code,end)).length - coverage.direct;
   const sz = missing.filter(e=>e.exchange==='sz').map(e=>e.code);
   if (sz.length && fetchPreOpen) {
     const rows = await safe('腾讯盘前份额',async () =>
@@ -136,7 +140,9 @@ export async function refreshDaily({ old, etfs, target, fetchSseShares, fetchSzs
   }
   const result = structuredClone(old);
   const verified = etfs.filter(e=>complete(e.code,end)).length;
-  console.log('Fresh observations at',end,verified,'of',etfs.length);
+  coverage.preOpen = verified - coverage.mirror - coverage.direct;
+  coverage.verified = verified;
+  console.log('Current share and price coverage',coverage);
   for (const d of wanted) {
     const missing = etfs.filter(e => !complete(e.code,d)).map(e => e.code);
     const i = old.dates.indexOf(d);

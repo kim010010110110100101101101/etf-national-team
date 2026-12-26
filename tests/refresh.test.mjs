@@ -50,6 +50,12 @@ test('coverage distinguishes late reporting, missing NAVs and an unavailable cal
   const status=assess(input);
   assert.equal(status.rows.find(r=>r.label==='沪深京两融').state,'待补');
   assert.deepEqual(status.alerts,[]);
+  const coverage = {date:days[2],verified:14,direct:14,mirror:0,preOpen:0,total:22};
+  const archived = assess({...input,coverage});
+  assert.equal(archived.rows[0].state,'归档');
+  assert.match(archived.rows[0].detail,/沿用归档 8 只/);
+  assert.equal(assess({...input,coverage,target:target('2026-12-28T22:13')}).rows[0].state,'滞后');
+  assert.ok(assess({...input,coverage:{...coverage,verified:0,direct:0}}).alerts.length);
   input.target=target('2026-12-28T12:35');
   assert.match(assess(input).alerts.join(),/两融/);
   raw.research.funds['510300'].nav[daily.dates.length-1]=null;

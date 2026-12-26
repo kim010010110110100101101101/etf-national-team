@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import { marginMarkets } from '../docs/assets/margin.js';
 
-export function assess({daily, research, margin, reports, target, issues = [], checkedAt, fullAt}) {
+export function assess({daily, research, margin, reports, target, coverage, issues = [], checkedAt, fullAt}) {
   const {dates, end} = daily;
   const codes = Object.keys(daily.shares);
   const alerts = [], rows = [];
@@ -25,11 +25,18 @@ export function assess({daily, research, margin, reports, target, issues = [], c
   if (!target.expected) alerts.push('交易日历不可用，无法确定最新交易日');
   if (target.expected && end < target.expected) alerts.push('宽基数据滞后，应更新至 '+target.expected);
   const due = target.expected || end;
-  const archived = issues.some(s=>s.startsWith(due+' 沿用已核实归档'));
-  const unconfirmed = issues.some(s=>s.startsWith(due+' 份额或收盘价缺失') || s.startsWith('缺少与上次'));
-  if (unconfirmed) alerts.push('未能重新核实全部宽基份额与收盘价');
+  const verified = coverage?.date === due ? coverage.verified : null;
+  const archived = verified != null && verified < codes.length;
+  const unconfirmed = !target.expected || (coverage && verified == null);
+  if (unconfirmed && target.expected) alerts.push('无法确认最新交易日与归档的连续性');
+  if (verified === 0) alerts.push('本次未能重新取得任何一只基金的完整份额和价格');
   if (issues.includes('沪深京两融')) alerts.push('本次两融请求失败，沿用上次归档');
-  rows.push({label:'上市份额与收盘价',asOf:end,state:end < due ? '滞后' : unconfirmed ? '待核实' : archived ? '归档' : '齐备',detail:codes.length+' 只宽基'});
+  const counts = verified == null ? codes.length+' 只宽基' :
+    [`直接取得 ${coverage.direct} 只`,coverage.mirror && `备份 ${coverage.mirror} 只`,
+      coverage.preOpen && `次日补录 ${coverage.preOpen} 只`,
+      archived && `${end < due?'缺少':'沿用归档'} ${codes.length-verified} 只`].filter(Boolean).join(' · ');
+  rows.push({label:'上市份额与收盘价',asOf:end,
+    state:end < due ? '滞后' : unconfirmed ? '待核实' : archived ? '归档' : '齐备',detail:counts});
   check('单位净值',codes,(c,i)=>research.funds[c].nav[i]>0,due);
   check('成交额',codes,(c,i)=>research.funds[c].amount[i]>0,due);
   check('对照指数',Object.keys(research.indices),(c,i)=>research.indices[c][i]>0,due);
@@ -42,7 +49,7 @@ export function assess({daily, research, margin, reports, target, issues = [], c
   const overdue = !quarter || Date.parse(end)-Date.parse(quarter)>135*86400000;
   rows.push({label:'季报校准',asOf:quarter ?? null,state:overdue?'滞后':'齐备',detail:'按完整披露季度'});
   if (overdue) alerts.push('季报超过 135 天未更新');
-  return {checkedAt,fullAt,runner:process.env.GITHUB_ACTIONS==='true' ? 'GitHub Actions' : '本地',
+  return {checkedAt,fullAt,coverage,runner:process.env.GITHUB_ACTIONS==='true' ? 'GitHub Actions' : '本地',
     checkedOn:new Date(Date.parse(checkedAt)+8*3600000).toISOString().slice(0,10),
     expected:target.expected,marginDue:target.marginDue,calendar:target.calendar,
     rows,alerts,issues:[...new Set(issues)].sort()};

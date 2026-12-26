@@ -19,11 +19,12 @@ permissions:
 
 concurrency:
   group: pages
-  cancel-in-progress: false
+  # A requested rebuild can supersede an older queued release. Scheduled checks never cancel each other.
+  cancel-in-progress: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[refresh-data]') }}
 
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     outputs:
       overdue: ${{ steps.refresh.outputs.overdue }}
