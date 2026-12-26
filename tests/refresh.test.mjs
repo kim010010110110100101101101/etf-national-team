@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import fs from 'node:fs';
-import { sessionTargets, refreshDaily, fundNames, previousCloseShares } from '../scripts/daily-source.mjs';
+import { sessionTargets, indexTargets, refreshDaily, fundNames, previousCloseShares } from '../scripts/daily-source.mjs';
 import { assess } from '../scripts/health.mjs';
 import { conversion } from '../scripts/market-source.mjs';
 import { intraday, quoteReader } from '../scripts/quotes.mjs';
@@ -19,6 +19,18 @@ test('CN calendar excludes live bars and permits normal T+1 disclosure lag acros
   assert.deepEqual([noon.expected,noon.marginDue],[days[2],days[2]]);
   assert.deepEqual([close.expected,close.marginDue],[days[5],days[2]]);
   assert.throws(()=>sessionTargets([],new Date()),/calendar/);
+});
+
+test('index calendar fallback rejects stale or conflicting feeds and excludes the live session',()=>{
+  const history = [8,9,10,11,14,15,16,17,18,21,22,23,24,25].map(n=>'2026-12-'+String(n).padStart(2,'0'));
+  const now = new Date('2026-12-27T12:35+08:00');
+  assert.equal(indexTargets(history,history,now).expected,days[2]);
+  const live = [...history,days[5]];
+  const noon = indexTargets(live,live,new Date('2026-12-28T12:35+08:00'));
+  assert.equal(noon.expected,days[2]);
+  assert.equal(noon.marginDue,days[2]);
+  assert.throws(()=>indexTargets(history,history.slice(1),now));
+  assert.throws(()=>indexTargets(history,history,new Date('2026-12-31T12:35+08:00')));
 });
 
 const old={end:days[2],dates:days.slice(0,3),shares:{a:[5,5,5],b:[6,6,6]},prices:{a:[2,2,2],b:[3,3,3]}};

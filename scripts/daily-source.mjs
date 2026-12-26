@@ -12,6 +12,19 @@ export function sessionTargets(rows, now = new Date()) {
   return { expected:sessions.at(-1), marginDue, sessions, quoteSessions:days, calendar:'深交所' };
 }
 
+// Independent fallback for an unavailable exchange clock. Only accept identical
+// recent sessions from two index providers. Never infer a workday from its weekday.
+export function indexTargets(shanghai, shenzhen, now) {
+  const cn = new Date(+now + 8 * 3600000), today = cn.toISOString().slice(0,10);
+  const normalized = list => [...new Set(list)].filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d) && d<=today).sort().slice(-40);
+  const days = normalized(shanghai), other = normalized(shenzhen);
+  if (days.length<10 || days.join()!==other.join() || Date.parse(today)-Date.parse(days.at(-1))>3*86400000)
+    throw Error('Stale or divergent index calendars');
+  const rows = days.map(jyrq=>({jyrq,jybz:'1'}));
+  if (days.at(-1)!==today) rows.push({jyrq:today,jybz:'0'});
+  return {...sessionTargets(rows,now),calendar:'上证指数与深证成指交叉核对'};
+}
+
 export async function calendar({ fetchJSON, fetchText, ua, warn, now = new Date() }) {
   const cn = new Date(+now + 8 * 3600000), today = cn.toISOString().slice(0,10);
   try {
@@ -21,6 +34,9 @@ export async function calendar({ fetchJSON, fetchText, ua, warn, now = new Date(
       {headers:{'User-Agent':ua,Referer:'https://www.szse.cn/'}})));
     return sessionTargets(data.flatMap(j=>j.data),now);
   } catch (err) { warn('深交所日历 '+(err.cause?.code ?? err.message.match(/HTTP \d+/)?.[0] ?? err.name),err); }
+  const shanghai = () => fetchJSON('https://money.finance.sina.com.cn/quotes_service/api/json_v2.php/CN_MarketData.getKLineData?symbol=sh000001&scale=240&ma=no&datalen=90',
+    {headers:{'User-Agent':ua,Referer:'https://finance.sina.com.cn/'}});
+  let officialTarget;
   try {
     const js = await fetchText('https://www.sse.com.cn/js/common/systemDate_global.js',{headers:{'User-Agent':ua}});
     if (!js.includes('"'+today+'"')) throw Error('Stale calendar');
@@ -29,13 +45,21 @@ export async function calendar({ fetchJSON, fetchText, ua, warn, now = new Date(
     if (!prev || prev >= today) throw Error('Missing previous session');
     const expected = open && cn.getUTCHours() >= 20 ? today : prev;
     // The SSE clock alone cannot identify gaps. Verify the sequence against the index.
-    const rows = await fetchJSON('https://money.finance.sina.com.cn/quotes_service/api/json_v2.php/CN_MarketData.getKLineData?symbol=sh000001&scale=240&ma=no&datalen=90',
-      {headers:{'User-Agent':ua,Referer:'https://finance.sina.com.cn/'}});
+    officialTarget = expected;
+    const rows = await shanghai();
     const sessions = rows.map(r=>r.day).filter(d=>d<=expected).sort();
     if (sessions.at(-1)!==expected || sessions.length<3) throw Error('Index calendar not current');
     return { expected, sessions, quoteSessions:open && expected < today ? [...sessions,today] : sessions,
       marginDue:open && cn.getUTCHours() >= 11 ? prev : sessions.at(-2), calendar:'上交所与上证指数' };
   } catch (err) { warn('上交所日历',err); }
+  try {
+    const [sh,sz] = await Promise.all([shanghai(),fetchJSON(
+      'https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=sz399001,day,,,90,',
+      {headers:{'User-Agent':ua,Referer:'https://gu.qq.com/'}})]);
+    const target = indexTargets(sh.map(r=>r.day),sz.data.sz399001.day.map(r=>r[0]),now);
+    if (officialTarget && target.expected!==officialTarget) throw Error('Market close disagrees with exchange');
+    return target;
+  } catch (err) { warn('沪深指数日历',err); }
   return { expected:null, marginDue:null, calendar:null };
 }
 

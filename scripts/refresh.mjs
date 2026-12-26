@@ -146,6 +146,7 @@ async function main() {
   const checkedAt = new Date().toISOString();
   const previous = fs.existsSync(file('status')) ? read('status') : {};
   const target = await calendar({fetchJSON,fetchText,ua:BROWSER_UA,warn});
+  console.log('Session targets',target.calendar,target.expected,target.marginDue);
   let daily = read('daily');
   const marginOnly = process.argv.includes('--margin-only') && target.expected === daily.end &&
     !previous.alerts?.length && !!previous.fullAt;
